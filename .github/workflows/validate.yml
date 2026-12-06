@@ -78,7 +78,7 @@ jobs:
         working-directory: xian-nft
         run: |
           npm ci
-          npm audit --audit-level=critical --omit=dev
+          npm audit --include=dev --audit-level=info
 
       - name: Typecheck xian-nft
         working-directory: xian-nft
