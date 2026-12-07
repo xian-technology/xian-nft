@@ -10,7 +10,15 @@ import { getClient } from "./xian";
 import { assertSendCallSucceeded, sendCall, type CallIntent, type SendCallResult } from "./wallet";
 import { toNumber, maybeDate } from "./format";
 import { toDecimalString } from "./decimal";
-import { NATIVE_CURRENCY, STANDARD_MARKER, XSC005_CHECKER } from "./constants";
+import {
+  MAX_CONTENT_CHUNK_COUNT,
+  MAX_CONTENT_CHUNK_LENGTH,
+  MAX_INLINE_CONTENT_LENGTH,
+  NATIVE_CURRENCY,
+  STANDARD_MARKER,
+  XSC005_CHECKER
+} from "./constants";
+import { sha256Hex, splitIntoChunks } from "./hash";
 import { getStateString } from "./rpc";
 
 export interface ContractMetadata {
@@ -420,6 +428,86 @@ export async function lockContent(contract: string, tokenId: string) {
     function: "lock_content",
     kwargs: { token_id: tokenId }
   });
+}
+
+export interface ChunkedMintProgress {
+  contract: string;
+  tokenId: string;
+  chunkCount: number;
+  nextIndex: number;
+}
+
+type MintWithContentArgs = Omit<Parameters<typeof mintChunked>[0], "contentHash" | "chunkCount"> & {
+  content: string;
+};
+type ReportChunkedMint = (progress: ChunkedMintProgress | null) => void;
+
+async function assertResumableMint(
+  contract: string, tokenId: string, contentHash: string, chunkCount: number
+): Promise<void> {
+  const client = getClient();
+  const [owner, locked, existingHash, existingCount] = await Promise.all([
+    ownerOf(contract, tokenId),
+    client.getState(contract, "token_data", [tokenId, "content_locked"]),
+    client.getState(contract, "token_data", [tokenId, "content_hash"]),
+    client.getState(contract, "token_data", [tokenId, "chunk_count"])
+  ]);
+  const storedChunkCount = toNumber(existingCount);
+  if (!owner || locked !== false || storedChunkCount <= 0) {
+    throw new Error(`Token ID "${tokenId}" already exists in this collection.`);
+  }
+  if (existingHash !== contentHash || storedChunkCount !== chunkCount) {
+    throw new Error(`Upload the original media to resume minting token "${tokenId}".`);
+  }
+}
+
+export async function mintWithContent(
+  args: MintWithContentArgs,
+  onProgress?: ReportChunkedMint
+): Promise<void> {
+  const { contract, tokenId, content } = args;
+  const alreadyMinted = await isTokenMinted(contract, tokenId);
+  if (content.length > MAX_INLINE_CONTENT_LENGTH) {
+    return mintChunkedWithContent(args, alreadyMinted, onProgress);
+  }
+  if (alreadyMinted) {
+    throw new Error(`Token ID "${tokenId}" already exists in this collection.`);
+  }
+  await mint(args);
+}
+
+async function mintChunkedWithContent(
+  args: MintWithContentArgs,
+  alreadyMinted: boolean,
+  onProgress?: ReportChunkedMint
+): Promise<void> {
+  const { contract, tokenId, content } = args;
+  const chunks = splitIntoChunks(content, MAX_CONTENT_CHUNK_LENGTH);
+  const chunkCount = chunks.length;
+  if (chunkCount > MAX_CONTENT_CHUNK_COUNT) {
+    throw new Error(
+      `Media is too large for on-chain chunked storage (${chunkCount}/${MAX_CONTENT_CHUNK_COUNT} chunks).`
+    );
+  }
+  const contentHash = await sha256Hex(content);
+  const client = getClient();
+  if (alreadyMinted) {
+    await assertResumableMint(contract, tokenId, contentHash, chunkCount);
+  } else {
+    await mintChunked({ ...args, contentHash, chunkCount });
+  }
+  for (const [chunkIndex, chunk] of chunks.entries()) {
+    onProgress?.({ contract, tokenId, chunkCount, nextIndex: chunkIndex });
+    const storedChunk = alreadyMinted
+      ? await client.getState(contract, "content_chunks", [tokenId, String(chunkIndex)])
+      : null;
+    if (storedChunk !== chunk) {
+      await setContentChunk({ contract, tokenId, chunkIndex, content: chunk });
+    }
+  }
+  onProgress?.({ contract, tokenId, chunkCount, nextIndex: chunkCount });
+  await lockContent(contract, tokenId);
+  onProgress?.(null);
 }
 
 export async function transfer(contract: string, tokenId: string, to: string) {

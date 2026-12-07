@@ -23,12 +23,10 @@ import {
   getPaletteInfo,
   isTokenMinted,
   isXSC005,
-  lockContent,
   lockPalette,
-  mint,
-  mintChunked,
   mintPixelGrid,
-  setContentChunk
+  mintWithContent,
+  type ChunkedMintProgress
 } from "../lib/nft";
 import { NFTMedia } from "../components/NFTMedia";
 import { EmptyState } from "../components/EmptyState";
@@ -41,30 +39,14 @@ import {
   type PixelEditorFrame
 } from "../components/PixelEditor";
 import {
-  MAX_CONTENT_CHUNK_COUNT,
-  MAX_CONTENT_CHUNK_LENGTH,
-  MAX_INLINE_CONTENT_LENGTH,
   MAX_TOKEN_ID_LENGTH,
   ROYALTY_BPS_MAX,
   STORAGE_KEYS
 } from "../lib/constants";
 import { isSameAddress, shortAddress } from "../lib/format";
-import { sha256Hex, splitIntoChunks } from "../lib/hash";
 import { MAX_PALETTE_SIZE } from "../lib/pixelgrid";
 
 type Tab = "mint" | "pixelgrid" | "register";
-
-interface ChunkedMintProgress {
-  contract: string;
-  tokenId: string;
-  chunkCount: number;
-  chunkSize: number;
-  contentHash: string;
-  /** Index of next chunk to upload. chunkCount means "ready to lock". */
-  nextIndex: number;
-  /** Marker so we don't try to "resume" an already-locked token. */
-  locked: boolean;
-}
 
 const CHUNKED_PROGRESS_KEY = STORAGE_KEYS.chunkedMintProgress;
 
@@ -83,10 +65,14 @@ function readChunkedProgress(): ChunkedMintProgress | null {
 
 function writeChunkedProgress(value: ChunkedMintProgress | null): void {
   if (typeof localStorage === "undefined") return;
-  if (!value) {
-    localStorage.removeItem(CHUNKED_PROGRESS_KEY);
-  } else {
-    localStorage.setItem(CHUNKED_PROGRESS_KEY, JSON.stringify(value));
+  try {
+    if (!value) {
+      localStorage.removeItem(CHUNKED_PROGRESS_KEY);
+    } else {
+      localStorage.setItem(CHUNKED_PROGRESS_KEY, JSON.stringify(value));
+    }
+  } catch {
+    // Saving a progress hint is optional. The collection records the upload.
   }
 }
 
@@ -354,10 +340,6 @@ export default function Create() {
     setBusy(true);
     setBusyMessage("Checking operator");
     try {
-      // Pre-flight: confirm operator + free token id BEFORE any write, so a
-      // non-operator or duplicate id fails with a precise message instead of a
-      // reverted, stamp-costing mint. Reading live also clears a legitimate
-      // operator whose collection isn't in the local discovered list yet.
       const collectionMeta = await getContractMetadata(form.contract);
       if (!collectionMeta) {
         throw new Error(
@@ -371,12 +353,8 @@ export default function Create() {
           )}). Only the collection operator can mint into it.`
         );
       }
-      if (await isTokenMinted(form.contract, form.tokenId)) {
-        throw new Error(`Token ID "${form.tokenId}" already exists in this collection.`);
-      }
-
       setBusyMessage("Minting token");
-      const common = {
+      await mintWithContent({
         contract: form.contract,
         tokenId: form.tokenId,
         to: form.to || wallet.account,
@@ -384,79 +362,23 @@ export default function Create() {
         description: form.description,
         mimeType: form.mimeType,
         encoding: form.encoding,
+        content: form.content,
         uri: form.uri,
         royaltyReceiver: form.royaltyReceiver || undefined,
         royaltyBps: form.royaltyBps
-      };
-
-      if (form.content.length <= MAX_INLINE_CONTENT_LENGTH) {
-        await mint({ ...common, content: form.content });
-      } else {
-        const chunks = splitIntoChunks(form.content, MAX_CONTENT_CHUNK_LENGTH);
-        if (chunks.length > MAX_CONTENT_CHUNK_COUNT) {
-          throw new Error(
-            `Media is too large for on-chain chunked storage (${chunks.length}/${MAX_CONTENT_CHUNK_COUNT} chunks).`
-          );
+      }, (progress) => {
+        if (progress) {
+          const { nextIndex, chunkCount } = progress;
+          setBusyMessage(nextIndex === chunkCount
+            ? "Locking content"
+            : `Uploading chunk ${nextIndex + 1}/${chunkCount}`);
         }
-
-        setBusyMessage(`Preparing ${chunks.length} content chunks`);
-        const contentHash = await sha256Hex(form.content);
-
-        // Resume support: if the previous attempt died after mint_chunked but
-        // before lock_content for this exact (contract, tokenId, contentHash),
-        // pick up from `nextIndex` instead of re-minting.
-        const prior = readChunkedProgress();
-        const canResume =
-          prior != null &&
-          prior.contract === form.contract &&
-          prior.tokenId === form.tokenId &&
-          prior.contentHash === contentHash &&
-          prior.chunkCount === chunks.length &&
-          !prior.locked;
-
-        let progress: ChunkedMintProgress;
-        if (canResume && prior) {
-          progress = prior;
-        } else {
-          await mintChunked({
-            ...common,
-            contentHash,
-            chunkCount: chunks.length
-          });
-          progress = {
-            contract: form.contract,
-            tokenId: form.tokenId,
-            chunkCount: chunks.length,
-            chunkSize: MAX_CONTENT_CHUNK_LENGTH,
-            contentHash,
-            nextIndex: 0,
-            locked: false
-          };
-          persistChunkedProgress(progress);
-        }
-
-        for (let index = progress.nextIndex; index < chunks.length; index++) {
-          setBusyMessage(`Uploading chunk ${index + 1}/${chunks.length}`);
-          await setContentChunk({
-            contract: form.contract,
-            tokenId: form.tokenId,
-            chunkIndex: index,
-            content: chunks[index]
-          });
-          progress = { ...progress, nextIndex: index + 1 };
-          persistChunkedProgress(progress);
-        }
-
-        setBusyMessage("Locking content");
-        await lockContent(form.contract, form.tokenId);
-        // Clear after lock so we don't keep dead state around forever.
-        persistChunkedProgress(null);
-      }
+        persistChunkedProgress(progress);
+      });
 
       push({ kind: "success", title: "Token minted!", message: form.tokenId });
       navigate(`/collections/${form.contract}/token/${encodeURIComponent(form.tokenId)}`);
     } catch (e) {
-      setResumeProgress(readChunkedProgress());
       push({
         kind: "error",
         title: "Mint failed",

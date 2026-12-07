@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OUT_OF_CHI_MESSAGE } from "@xian-tech/web-kit";
+import { MAX_CONTENT_CHUNK_LENGTH } from "./constants";
+import { sha256Hex } from "./hash";
 
 const sendCall = vi.hoisted(() =>
   vi.fn(async () => ({ submitted: true, accepted: true, finalized: true }))
@@ -34,9 +36,20 @@ import {
   mint,
   mintChunked,
   mintPixelGrid,
+  mintWithContent,
   setApprovalForAll,
   setPaletteColor
 } from "./nft";
+
+const mediaMint = {
+  contract: "con_art",
+  tokenId: "2",
+  to: "alice",
+  name: "Large",
+  description: "",
+  mimeType: "text/plain",
+  encoding: "utf8"
+};
 
 describe("NFT transaction helpers", () => {
   beforeEach(() => {
@@ -102,6 +115,66 @@ describe("NFT transaction helpers", () => {
         royalty_bps: 0
       }
     });
+  });
+
+  it("resumes an interrupted chunked mint from the collection's stored chunks", async () => {
+    const firstChunk = "a".repeat(MAX_CONTENT_CHUNK_LENGTH);
+    const content = `${firstChunk}rest`;
+    const contentHash = await sha256Hex(content);
+    getClient.mockReturnValue({
+      getState: vi.fn(async (_contract, variable, keys) => {
+        if (variable === "minted") return true;
+        if (variable === "owners") return "alice";
+        if (variable === "content_chunks") return keys[1] === "0" ? firstChunk : null;
+        const metadata: Record<string, unknown> = {
+          content_hash: contentHash,
+          chunk_count: 2,
+          content_locked: false
+        };
+        return metadata[keys[1]];
+      })
+    });
+    await mintWithContent({ ...mediaMint, content });
+
+    expect(sendCall).toHaveBeenCalledTimes(2);
+    expect(sendCall).toHaveBeenNthCalledWith(1, {
+      contract: "con_art",
+      function: "set_content_chunk",
+      kwargs: { token_id: "2", chunk_index: 1, content: "rest" }
+    });
+    expect(sendCall).toHaveBeenNthCalledWith(2, {
+      contract: "con_art",
+      function: "lock_content",
+      kwargs: { token_id: "2" }
+    });
+  });
+
+  it("keeps an existing mint unchanged when different media is supplied", async () => {
+    const metadata: Record<string, unknown> = {
+      content_hash: "different hash",
+      chunk_count: 2,
+      content_locked: false
+    };
+    getClient.mockReturnValue({
+      getState: vi.fn(async (_contract, variable, keys) => {
+        if (variable === "minted") return true;
+        if (variable === "owners") return "alice";
+        return metadata[keys[1]];
+      })
+    });
+
+    await expect(mintWithContent({
+      ...mediaMint,
+      content: "a".repeat(MAX_CONTENT_CHUNK_LENGTH + 1)
+    })).rejects.toThrow("Upload the original media");
+    expect(sendCall).not.toHaveBeenCalled();
+  });
+
+  it("does not start a mint when the node cannot check the token ID", async () => {
+    getClient.mockReturnValue({ getState: vi.fn().mockRejectedValue(new Error("offline")) });
+
+    await expect(mintWithContent({ ...mediaMint, content: "" })).rejects.toThrow("offline");
+    expect(sendCall).not.toHaveBeenCalled();
   });
 
   it("sends listing prices as exact wire decimals", async () => {
