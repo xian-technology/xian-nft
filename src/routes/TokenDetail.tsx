@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   Heart,
@@ -40,9 +40,19 @@ import { verifyTokenContent, type ContentVerification } from "../lib/verify";
 import { BPS_MAX, NATIVE_CURRENCY, PIXELGRID_SCHEMA } from "../lib/constants";
 import { safeExternalUrl } from "../lib/urls";
 
+function tokenIdFromPath(pathname: string): string | undefined {
+  // React Router maps both encoded slashes and literal "%2F" to a slash in params.
+  const segment = pathname.replace(/\/+$/, "").split("/").at(-1);
+  try {
+    return segment ? decodeURIComponent(segment) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export default function TokenDetail() {
-  const { contract, tokenId: rawTokenId } = useParams<{ contract: string; tokenId: string }>();
-  const tokenId = rawTokenId ? decodeURIComponent(rawTokenId) : undefined;
+  const { contract } = useParams<{ contract: string }>();
+  const tokenId = tokenIdFromPath(useLocation().pathname);
   const wallet = useWallet();
   const { collection, token, listing, liked, loading, error, refresh } = useToken(
     contract,
