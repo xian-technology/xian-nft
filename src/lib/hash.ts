@@ -4,10 +4,20 @@ export async function sha256Hex(value: string): Promise<string> {
 }
 
 export function splitIntoChunks(value: string, chunkSize: number): string[] {
-  if (chunkSize <= 0) throw new Error("chunkSize must be greater than zero");
+  if (!Number.isSafeInteger(chunkSize) || chunkSize <= 0) {
+    throw new Error("chunkSize must be a positive integer");
+  }
   const chunks: string[] = [];
-  for (let index = 0; index < value.length; index += chunkSize) {
-    chunks.push(value.slice(index, index + chunkSize));
+  let start = 0;
+  for (let boundary = chunkSize; start < value.length; boundary += chunkSize) {
+    let end = Math.min(boundary, value.length);
+    // Keep established chunk positions for resumed uploads, moving only boundaries
+    // that split a surrogate pair. The contract counts Unicode code points.
+    if ((value.codePointAt(end - 1) ?? 0) > 0xffff) end -= 1;
+    if (end > start) {
+      chunks.push(value.slice(start, end));
+      start = end;
+    }
   }
   return chunks;
 }

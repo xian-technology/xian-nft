@@ -149,6 +149,42 @@ describe("NFT transaction helpers", () => {
     });
   });
 
+  it("writes complete Unicode characters in each chunk when resuming a mint", async () => {
+    const prefix = "a".repeat(MAX_CONTENT_CHUNK_LENGTH - 1);
+    const content = `${prefix}🌿rest`;
+    const contentHash = await sha256Hex(content);
+    getClient.mockReturnValue({
+      getState: vi.fn(async (_contract, variable, keys) => {
+        if (variable === "minted") return true;
+        if (variable === "owners") return "alice";
+        const metadata: Record<string, unknown> = {
+          content_hash: contentHash,
+          chunk_count: 2,
+          content_locked: false
+        };
+        return metadata[keys[1]] ?? null;
+      })
+    });
+
+    await mintWithContent({ ...mediaMint, content });
+
+    expect(sendCall).toHaveBeenNthCalledWith(1, {
+      contract: "con_art",
+      function: "set_content_chunk",
+      kwargs: { token_id: "2", chunk_index: 0, content: prefix }
+    });
+    expect(sendCall).toHaveBeenNthCalledWith(2, {
+      contract: "con_art",
+      function: "set_content_chunk",
+      kwargs: { token_id: "2", chunk_index: 1, content: "🌿rest" }
+    });
+    expect(sendCall).toHaveBeenNthCalledWith(3, {
+      contract: "con_art",
+      function: "lock_content",
+      kwargs: { token_id: "2" }
+    });
+  });
+
   it("keeps an existing mint unchanged when different media is supplied", async () => {
     const metadata: Record<string, unknown> = {
       content_hash: "different hash",
