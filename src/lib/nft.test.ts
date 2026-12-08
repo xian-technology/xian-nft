@@ -2,9 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OUT_OF_CHI_MESSAGE } from "@xian-tech/web-kit";
 import { MAX_CONTENT_CHUNK_LENGTH } from "./constants";
 import { sha256Hex } from "./hash";
+import type { SendCallResult } from "./wallet";
 
 const sendCall = vi.hoisted(() =>
-  vi.fn(async () => ({ submitted: true, accepted: true, finalized: true }))
+  vi.fn<() => Promise<SendCallResult>>(async () => ({
+    submitted: true, admission: "accepted", finalized: true, receipt: { success: true },
+  }))
 );
 const getClient = vi.hoisted(() => vi.fn());
 const getStateString = vi.hoisted(() => vi.fn());
@@ -425,16 +428,26 @@ describe("NFT read helpers", () => {
 });
 
 describe("failed NFT transactions", () => {
+  it("stops a dependent purchase when the allowance has no receipt", async () => {
+    sendCall.mockClear();
+    sendCall.mockResolvedValueOnce({ submitted: true, admission: "unknown", finalized: true });
+    await expect(approveAndBuy({
+      contract: "con_art", tokenId: "1", currencyContract: "currency", price: "5",
+    })).rejects.toThrow("execution receipt was unavailable");
+    expect(sendCall).toHaveBeenCalledTimes(1);
+    expect(sendCall).toHaveBeenCalledWith(expect.objectContaining({ function: "approve" }));
+  });
+
   it.each([
     ["reports the receipt message", "AssertionError('not owner')", "AssertionError('not owner')"],
     ["explains running out of chi as a changed state", "'Out of chi.'", OUT_OF_CHI_MESSAGE]
   ])("%s", async (_label, receiptMessage, shown) => {
     sendCall.mockResolvedValueOnce({
       submitted: true,
-      accepted: true,
+      admission: "accepted",
       finalized: true,
       receipt: { success: false, message: receiptMessage }
-    } as never);
+    });
     await expect(changeOperator("con_art", "bob")).rejects.toThrow(shown);
   });
 });

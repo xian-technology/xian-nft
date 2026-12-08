@@ -6,6 +6,7 @@ import {
   sendCall,
   sendCallFailureMessage
 } from "./wallet";
+import type { SendCallResult } from "./wallet";
 import {
   registerInjectedXianProvider,
   type XianInjectionTarget,
@@ -49,7 +50,9 @@ describe("wallet bridge", () => {
   });
 
   it("sends calls with NFT wait defaults", async () => {
-    const request = vi.fn(async () => ({ txHash: "NFT123", accepted: true }));
+    const request = vi.fn(async () => ({
+      txHash: "NFT123", submitted: true, admission: "accepted", finalized: true, receipt: { success: true },
+    }));
     installWallet(request);
 
     await sendCall({
@@ -79,10 +82,10 @@ describe("wallet bridge", () => {
   it("surfaces failed transaction results", () => {
     const failed = {
       submitted: true,
-      accepted: true,
+      admission: "accepted",
       finalized: true,
       receipt: { success: false, message: "not owner" }
-    };
+    } satisfies SendCallResult;
 
     expect(sendCallFailureMessage(failed)).toBe("not owner");
     expect(() => assertSendCallSucceeded(failed)).toThrow("not owner");

@@ -85,7 +85,11 @@ def test_deploy_uses_exact_validated_source_and_skips_existing(bundle_copy):
         deploy_contract=lambda **kwargs: (
             sent.append(kwargs)
             or SimpleNamespace(
-                submitted=True, accepted=True, finalized=True, receipt=None, tx_hash="test"
+                submitted=True,
+                admission="unknown",
+                finalized=True,
+                receipt=SimpleNamespace(success=True),
+                tx_hash="test",
             )
         ),
     )
@@ -98,6 +102,26 @@ def test_deploy_uses_exact_validated_source_and_skips_existing(bundle_copy):
     client.get_contract_source = lambda name: "exists"
     assert bootstrap._deploy_if_missing(client, **kwargs)["action"] == "skipped"
     assert len(sent) == 1
+
+
+def test_missing_deploy_receipt_is_not_reported_as_success():
+    submission = SimpleNamespace(
+        submitted=True, admission="accepted", finalized=True, receipt=None, message=None
+    )
+    with pytest.raises(RuntimeError, match="execution receipt was unavailable"):
+        bootstrap._ensure_submission_succeeded(submission, "Deploy")
+
+
+@pytest.mark.parametrize(
+    ("submitted", "admission", "message"),
+    [(True, "rejected", "was rejected"), (False, "unknown", "was not submitted")],
+)
+def test_refused_deploy_has_no_execution_outcome(submitted, admission, message):
+    submission = SimpleNamespace(
+        submitted=submitted, admission=admission, finalized=False, receipt=None, message=None
+    )
+    with pytest.raises(RuntimeError, match=message):
+        bootstrap._ensure_submission_succeeded(submission, "Deploy")
 
 
 # A paid-metered chain caps each transaction at 200,000 chi by default; a deploy

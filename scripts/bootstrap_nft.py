@@ -40,15 +40,17 @@ def _ensure_submission_succeeded(
     submission: TransactionSubmission,
     action: str,
 ) -> TransactionSubmission:
+    if submission.finalized and submission.receipt is not None:
+        if not submission.receipt.success:
+            raise RuntimeError(f"{action} failed: {submission.receipt.message}")
+        return submission
+    if submission.admission == "rejected":
+        raise RuntimeError(f"{action} was rejected: {submission.message}")
     if not submission.submitted:
         raise RuntimeError(f"{action} was not submitted: {submission.message}")
-    if submission.accepted is False:
-        raise RuntimeError(f"{action} was rejected: {submission.message}")
     if not submission.finalized:
         raise RuntimeError(f"{action} was not finalized: {submission.message}")
-    if submission.receipt is not None and not submission.receipt.success:
-        raise RuntimeError(f"{action} failed: {submission.receipt.message}")
-    return submission
+    raise RuntimeError(f"{action} execution receipt was unavailable")
 
 
 def _deploy_if_missing(
