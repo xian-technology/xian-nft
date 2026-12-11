@@ -74,8 +74,8 @@ uv run --group deploy python scripts/bootstrap_nft.py
 - To resume an interrupted chunked mint, select the same collection, enter the
   same token ID, and upload the original media. PixelSnek checks the collection's
   on-chain state, skips matching chunks, and locks the completed content.
-- Decimal-safe price pipeline: all listing prices flow through string-decimal
-  helpers so chain precision is preserved end-to-end (no JS `Number` rounding).
+- Listing prices retain their full on-chain precision in the marketplace and
+  purchase confirmation.
 - Auto-discovery of new XSC-0005 collections via the indexer's recent-events stream.
 - Generative fallback SVGs for NFTs with no inline media.
 

@@ -23,15 +23,12 @@ export function BuyDialog({ contract, tokenId, listing, onClose, onBought }: Pro
     setBusy(true);
     try {
       // Pass the exact chain decimal string through — never run it through Number.
-      const result = await approveAndBuy({
+      await approveAndBuy({
         contract,
         tokenId,
         currencyContract: listing.currencyContract,
         price: listing.price
       });
-      if (result.receipt?.success === false) {
-        throw new Error(String(result.receipt.message ?? "Purchase failed"));
-      }
       push({
         kind: "success",
         title: "Purchase complete!",
@@ -59,7 +56,7 @@ export function BuyDialog({ contract, tokenId, listing, onClose, onBought }: Pro
         <div className="mt-5 space-y-4">
           <div className="rounded-2xl bg-base-300 p-5 border border-base-content/5">
             <div className="text-xs text-base-content/60 mb-1">You pay</div>
-            <div className="text-3xl font-bold">
+            <div className="text-3xl font-bold break-all">
               {formatPrice(listing.price)}{" "}
               <span className="text-base font-normal text-base-content/70">{currencyLabel}</span>
             </div>

@@ -123,55 +123,5 @@ export function compareDecimal(a: unknown, b: unknown): number {
   return sign * (aFrac < bFrac ? -1 : 1);
 }
 
-export interface FormatDecimalOptions {
-  /** Maximum significant fractional digits to keep. Default 8. */
-  maxFractionDigits?: number;
-  /** When set, abbreviate large magnitudes with k/M suffixes (used by aggregates, not prices). */
-  abbreviate?: boolean;
-}
-
-/**
- * Render a decimal string for human display without ever going through Number.
- * Trims trailing zeros, leaves precision intact.
- */
-export function formatDecimal(
-  value: unknown,
-  options: FormatDecimalOptions = {}
-): string {
-  const canonical = toDecimalString(value);
-  if (canonical === "0") return "0";
-
-  const { maxFractionDigits = 8, abbreviate = false } = options;
-  const parsed = parse(canonical);
-  if (!parsed) return "0";
-
-  if (abbreviate) {
-    const intLen = parsed.intPart.length;
-    if (intLen > 6) {
-      const head = parsed.intPart.slice(0, intLen - 6);
-      const tail = parsed.intPart.slice(intLen - 6, intLen - 4);
-      const tailTrimmed = tail.replace(/0+$/, "");
-      const decimals = tailTrimmed ? `.${tailTrimmed}` : "";
-      return `${parsed.negative ? "-" : ""}${head}${decimals}M`;
-    }
-    if (intLen > 3) {
-      const head = parsed.intPart.slice(0, intLen - 3);
-      const tail = parsed.intPart.slice(intLen - 3, intLen - 1);
-      const tailTrimmed = tail.replace(/0+$/, "");
-      const decimals = tailTrimmed ? `.${tailTrimmed}` : "";
-      return `${parsed.negative ? "-" : ""}${head}${decimals}k`;
-    }
-  }
-
-  let fracPart = parsed.fracPart;
-  if (fracPart.length > maxFractionDigits) {
-    fracPart = fracPart.slice(0, maxFractionDigits).replace(/0+$/, "");
-  }
-  const body = fracPart ? `${parsed.intPart}.${fracPart}` : parsed.intPart;
-  return parsed.negative && body !== "0" ? `-${body}` : body;
-}
-
-/** Convenience: a strict price formatter (no abbreviation, never loses precision). */
-export function formatPrice(value: unknown, maxFractionDigits = 8): string {
-  return formatDecimal(value, { maxFractionDigits, abbreviate: false });
-}
+/** Display prices with the same precision used for payment. */
+export const formatPrice = toDecimalString;

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   compareDecimal,
-  formatDecimal,
   formatPrice,
   isPositiveDecimal,
   isZeroDecimal,
@@ -76,19 +75,15 @@ describe("decimal helpers", () => {
     });
   });
 
-  describe("formatPrice / formatDecimal", () => {
-    it("preserves precision in price formatting", () => {
-      expect(formatPrice("1.23456789")).toBe("1.23456789");
-      // High-precision values keep full precision when given enough digit budget.
-      expect(formatPrice("1000000.000000001", 12)).toBe("1000000.000000001");
-      // Default budget (8) trims past the cap — and crucially still doesn't go through Number.
-      expect(formatPrice("1.234567890123")).toBe("1.23456789");
+  describe("formatPrice", () => {
+    it("shows nonzero prices smaller than one hundred-millionth of XIAN", () => {
+      expect(formatPrice("0.000000001")).toBe("0.000000001");
     });
 
-    it("optionally abbreviates large magnitudes", () => {
-      expect(formatDecimal("1500", { abbreviate: true })).toBe("1.5k");
-      expect(formatDecimal("2500000", { abbreviate: true })).toBe("2.5M");
-      expect(formatDecimal("0.00123", { abbreviate: true })).toBe("0.00123");
+    it("preserves precision in price formatting", () => {
+      expect(formatPrice("1.23456789")).toBe("1.23456789");
+      expect(formatPrice("1000000.000000001")).toBe("1000000.000000001");
+      expect(formatPrice("1.234567890123")).toBe("1.234567890123");
     });
   });
 });
