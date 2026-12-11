@@ -196,6 +196,8 @@ Then register the new contract address in PixelSnek.
 
 The bootstrap validates `contract-bundle.json` before connecting to the node,
 loads the verified sources once, and follows the bundle's deployment order.
+The checker and collection must resolve to distinct deployment names when
+deploying both.
 Each deployment supplies its simulated chi plus the SDK margin (the bundle's
 `default_chi` is manifest information; supplying it would pay half of the unused
 chi). Use `--bundle` to select another validated bundle. Product-specific

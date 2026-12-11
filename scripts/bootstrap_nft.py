@@ -116,6 +116,8 @@ def _build_plan(args: argparse.Namespace, operator_address: str) -> list[dict[st
                 "chi": chi,
             }
         )
+    if len({item["contract"] for item in plan}) != len(plan):
+        raise ValueError("Checker and collection deployment names must be distinct")
     return plan
 
 
