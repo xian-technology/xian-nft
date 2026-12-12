@@ -117,9 +117,16 @@ export default function TokenDetail() {
       <div className="max-w-2xl mx-auto px-4 py-16">
         <EmptyState
           icon={ImageIcon}
-          title="Token not found"
-          description={error ?? "This token may have been burned or never existed."}
+          title={error ? "Could not load NFT" : "Token not found"}
+          description={error
+            ? "PixelSnek could not read this NFT from the network. Please try again."
+            : "This token may have been burned or never existed."}
         >
+          {error && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void refresh()}>
+              Retry
+            </button>
+          )}
           <Link to={`/collections/${contract}`} className="btn btn-primary btn-sm gap-2">
             <ArrowLeft size={14} /> Back to collection
           </Link>

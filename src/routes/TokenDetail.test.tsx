@@ -38,4 +38,16 @@ describe("token detail links", () => {
     expect(renderTokenRoute("100%")).toContain("Token not specified");
     expect(useToken).toHaveBeenLastCalledWith("con_art", undefined, null);
   });
+
+  it("offers a retry instead of showing a missing token after a timeout", () => {
+    vi.mocked(useToken).mockReturnValueOnce({
+      collection: null, token: null, listing: null, liked: false, loading: false,
+      error: "request timed out after 30000ms", refresh: vi.fn()
+    });
+
+    const markup = renderTokenRoute("sample-token");
+    expect(markup).toContain("Could not load NFT");
+    expect(markup).toContain("Retry");
+    expect(markup).not.toContain("30000ms");
+  });
 });

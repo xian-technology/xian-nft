@@ -41,7 +41,7 @@ export function useToken(
     setError(null);
     try {
       const [c, t, l, lk] = await Promise.all([
-        getContractMetadata(contract),
+        getContractMetadata(contract).catch(() => null),
         getTokenMetadata(contract, tokenId),
         getListingInfo(contract, tokenId),
         account ? hasLikedToken(contract, tokenId, account) : Promise.resolve(false)
