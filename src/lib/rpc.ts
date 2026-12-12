@@ -3,6 +3,7 @@
 import type { XianIndexedEvent } from "@xian-tech/client";
 import { getClient, getRpcUrl } from "./xian";
 import { INDEXER_EVENT_MAX_ITEMS, INDEXER_EVENT_PAGE_SIZE } from "./constants";
+import { fetchRpc } from "./previewRpc";
 
 export interface IndexedEvent {
   contract?: string;
@@ -36,7 +37,7 @@ function b64ToString(b64: string): string {
 async function abciRawValue(path: string): Promise<string | null> {
   const url = `${getRpcUrl().replace(/\/+$/, "")}/abci_query?path=%22${encodeURIComponent(path)}%22`;
   try {
-    const resp = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    const resp = await fetchRpc(url, { signal: AbortSignal.timeout(8000) });
     if (!resp.ok) return null;
     const json = (await resp.json()) as {
       result?: { response?: { value?: string; code?: number } };

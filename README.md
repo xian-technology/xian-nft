@@ -186,6 +186,18 @@ PixelSnek talks to any XSC-0005 collection via:
 - Known seed collections live in `src/lib/constants.ts` (`KNOWN_COLLECTIONS`). Add more
   there or via the in-app "Register a collection" flow.
 
+For a browser preview on another device, set `XIAN_NFT_PREVIEW_RPC_URL` to an
+RPC endpoint the Vite server can reach. The app sends read requests through its
+own origin, including batched NFT metadata reads.
+
+```bash
+export XIAN_NFT_PREVIEW_RPC_URL=http://127.0.0.1:26657
+npm run dev
+```
+
+For a built preview, set the variable for both `npm run build` and
+`npm run preview`. Connect a browser wallet on the same chain for signed actions.
+
 ## Deploying A New Collection
 
 Deploy a fresh XSC-0005 collection through `scripts/bootstrap_nft.py` or another
