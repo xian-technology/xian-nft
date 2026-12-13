@@ -109,7 +109,7 @@ def test_seeded_currency_settles_marketplace_purchase(marketplace):
     assert currency.balance_of(address="alice") == 25
 
 
-@pytest.mark.parametrize("recipient", ["AB" * 32, "aB" * 32])
+@pytest.mark.parametrize("recipient", ["AB" * 32, "aB" * 32, " " + "ab" * 32, "ab" * 32 + "\n"])
 @pytest.mark.parametrize("operation", ["transfer", "mint", "royalty", "change_operator"])
 def test_noncanonical_nft_accounts_cannot_lock_ownership_or_royalties(
     marketplace, recipient, operation

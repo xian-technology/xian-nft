@@ -220,10 +220,11 @@ def require_operator():
 
 def require_non_empty_address(address: str, label: str = "address"):
     assert isinstance(address, str) and address != "", label + " must be non-empty."
-    if len(address) != 64 or address == address.lower():
+    key = address.strip()
+    if len(key) != 64 or address == key.lower():
         return
-    for character in address.lower():
-        if character not in "0123456789abcdef":
+    for character in key:
+        if character not in "0123456789abcdefABCDEF":
             return
     assert False, "Account key must use canonical lowercase hex."
 
