@@ -21,28 +21,28 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/xian-js
-          ref: 88dfe1339a78fab018ab4aa85c1798e21c40edef
+          ref: cf86420b462e705d090b896e4374e01371050e2c
           path: xian-js
 
       - name: Checkout xian-contracting
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/xian-contracting
-          ref: 9fcf261953493127b65ddf34339c046208bd93ee
+          ref: 3d79db92fc9b0b318b332664e94e84700df02088
           path: xian-contracting
 
       - name: Check out xian-cli
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/xian-cli
-          ref: 08fbe7b0f2d8dd83acdc183a06e806ddd22340f1
+          ref: d2d0e6a782c446651d4624100afd81bf118f8802
           path: xian-cli
 
       - name: Check out xian-abci
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/xian-abci
-          ref: 55e76198c50a7d3e664f1a34df357a6cbdbf6051
+          ref: 748d06435f7ddf14791d3f9a6e7b8a49188c26cc
           path: xian-abci
 
       - name: Check out xian-meta
@@ -56,7 +56,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/xian-py
-          ref: 0bfad9aff41d4778ddfb6ccee02ea82084bf41df
+          ref: 2490ec10f7f060f507ad1ea2966395884fb61267
           path: xian-py
 
       - name: Set up Node.js
