@@ -2,7 +2,10 @@
 
 `xian-nft` is the Xian NFT product repo. It owns the **XSC-0005** checker and
 reference collection contracts, the PixelSnek marketplace, and bootstrap tooling
-for installing the product after a Xian chain exists.
+for installing the product after a Xian chain exists. Both contracts have
+their only editable source under [contracts](contracts/). Xian Hub imports the
+[versioned bundle](contract-bundle.json) directly. Use the checker alone for
+interface checks or install both contracts for the reference marketplace.
 
 The marketplace is built with Vite + React 19 + TypeScript + Tailwind v4 +
 [daisyUI](https://daisyui.com/) v5. NFTs are displayed using daisyUI's
@@ -214,7 +217,7 @@ Each deployment supplies its simulated chi plus the SDK margin (the bundle's
 `default_chi` is manifest information; supplying it would pay half of the unused
 chi). Use `--bundle` to select another validated bundle. Product-specific
 constructor settings remain in the bootstrap script. The `deploy` group includes
-`xian-tech-cli>=0.3.0,<0.4` for shared validation and `xian-tech-py[hybrid]>=0.6.0,<0.7` for source
+`xian-tech-cli>=0.4.1,<0.5` for shared validation and `xian-tech-py[hybrid]>=0.7.1,<0.8` for source
 submission.
 
 Use `--checker-chi` and `--collection-chi` to supply an explicit budget instead.

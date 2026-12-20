@@ -19,3 +19,7 @@ To run the checker alone:
 ```bash
 uv run --locked --group deploy pytest -q tests/test_native_checker.py
 ```
+
+`test_xsc005.py` covers the checker, collection, PixelGrid and royalty precision.
+`test_canonical_recipients.py` checks mint recipients. The tests use disposable
+storage and read the same sources as the product bootstrap.

@@ -3,11 +3,10 @@
   "schema_version": 1,
   "name": "xian-nft",
   "display_name": "Xian NFT",
-  "version": "0.2.0",
-  "description": "XSC-0005 checker and reference NFT collection contracts owned by xian-nft.",
+  "version": "0.3.0",
+  "description": "XSC-0005 checker and reference NFT collection for the PixelSnek marketplace.",
   "source": {
     "repo": "https://github.com/xian-technology/xian-nft",
-    "commit": "0ed1d4186951a18d2685934a97443cb5db7f6f1b",
     "snapshot_policy": "Contracts are owned by xian-nft for reproducible repo-local bootstrap validation."
   },
   "contracts": [
@@ -23,7 +22,7 @@
       "name": "con_xsc005_nft",
       "role": "reference_collection",
       "path": "contracts/con_xsc005_nft.py",
-      "sha256": "2497fa90be93b2fdcc47aca71a246c5ae55e7a2d0faca052e84edd2bcad1ebef",
+      "sha256": "596bf0a1d6c2a594ece5dca9e135b385a8c446abeceb7fe1fc28f750a6105690",
       "deploy_order": 20,
       "default_chi": 100000
     }

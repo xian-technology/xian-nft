@@ -209,9 +209,7 @@ def normalize_text(value: str, label: str, max_length: int):
 def to_decimal(value):
     if value is None or value == "":
         return ZERO
-    if isinstance(value, str):
-        return decimal(value)
-    return decimal(str(value))
+    return decimal(value)
 
 
 def require_operator():
@@ -495,7 +493,8 @@ def royalty_amount_for(token_id: str, sale_price):
     bps = to_decimal(token_data[token_id, "royalty_bps"])
     if bps <= ZERO:
         return ZERO
-    return sale_price * bps / TEN_THOUSAND
+    # Apply the exact rate before multiplying to avoid intermediate overflow.
+    return sale_price * (bps / TEN_THOUSAND)
 
 
 @export
