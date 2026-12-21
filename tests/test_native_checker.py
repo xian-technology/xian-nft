@@ -50,6 +50,7 @@ def check(driver, contract):
         },
         meter=True,
         chi_budget=12_000,
+        protocol=xian_vm_core.NEWEST_RELEASE_PROTOCOL,
     )
     assert result.status_code == 0, result.result
     assert result.writes == {}
