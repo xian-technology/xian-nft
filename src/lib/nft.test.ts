@@ -32,6 +32,7 @@ import {
   changeOperator,
   createPalette,
   getCurrencyBalance,
+  getPaletteInfo,
   getTokenMetadata,
   isTokenMinted,
   listForSale,
@@ -391,6 +392,22 @@ describe("NFT read helpers", () => {
     expect(metadata?.content).toBe("0000123400001234");
     expect(metadata?.content.length).toBe(16);
     expect(getStateString).toHaveBeenCalledWith("con_art", "token_data", ["grid-1", "content"]);
+  });
+
+  it("does not follow a collection that claims far more parts than the standard allows", async () => {
+    // Discovery lists any contract that has the right functions; its numbers are its own.
+    getClient.mockReturnValue({
+      getState: vi.fn(async (_c: string, variable: string, keys: string[]) =>
+        variable === "owners" ? "mallory" : ["chunk_count", "size"].includes(keys[1]) ? 100_000 : null)
+    });
+    getStateString.mockResolvedValue(null);
+
+    const metadata = await getTokenMetadata("con_hostile", "1");
+    const palette = await getPaletteInfo("con_hostile", "p");
+
+    expect(metadata?.content).toBe("");
+    expect(getStateString.mock.calls.length).toBeLessThan(10);
+    expect(palette).toBeNull();
   });
 
   it("isTokenMinted reads the `minted` hash (true for burned ids too)", async () => {

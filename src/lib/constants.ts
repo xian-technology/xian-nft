@@ -46,6 +46,8 @@ export const INDEXER_EVENT_MAX_ITEMS = 2_000;
 export const MAX_INLINE_CONTENT_LENGTH = 8_192;
 export const MAX_CONTENT_CHUNK_LENGTH = 8_192;
 export const MAX_CONTENT_CHUNK_COUNT = 64;
+/** Maximum palette colors per contract (`MAX_PALETTE_SIZE`). */
+export const MAX_PALETTE_SIZE = 64;
 
 export const STORAGE_KEYS = {
   rpc: "pixelsnek.rpc",

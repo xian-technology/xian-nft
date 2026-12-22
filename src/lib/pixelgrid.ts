@@ -42,8 +42,6 @@ export interface PixelGridFrame {
 const ALPHABET_INDEX = new Map<string, number>();
 for (let i = 0; i < PIXEL_ALPHABET.length; i++) ALPHABET_INDEX.set(PIXEL_ALPHABET[i], i);
 
-/** Maximum palette colors per contract (`MAX_PALETTE_SIZE`). */
-export const MAX_PALETTE_SIZE = 64;
 /** Maximum encoded pixel data length (`MAX_PIXEL_DATA_LENGTH`). */
 export const MAX_PIXEL_DATA_LENGTH = 8192;
 /** Maximum frame count per token (`MAX_FRAME_COUNT`). */

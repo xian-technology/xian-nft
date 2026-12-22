@@ -39,12 +39,12 @@ import {
   type PixelEditorFrame
 } from "../components/PixelEditor";
 import {
+  MAX_PALETTE_SIZE,
   MAX_TOKEN_ID_LENGTH,
   ROYALTY_BPS_MAX,
   STORAGE_KEYS
 } from "../lib/constants";
 import { isSameAddress, shortAddress } from "../lib/format";
-import { MAX_PALETTE_SIZE } from "../lib/pixelgrid";
 
 type Tab = "mint" | "pixelgrid" | "register";
 

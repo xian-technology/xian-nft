@@ -12,6 +12,7 @@ import { toNumber, maybeDate } from "./format";
 import { toDecimalString } from "./decimal";
 import {
   MAX_CONTENT_CHUNK_COUNT,
+  MAX_PALETTE_SIZE,
   MAX_CONTENT_CHUNK_LENGTH,
   MAX_INLINE_CONTENT_LENGTH,
   NATIVE_CURRENCY,
@@ -305,7 +306,7 @@ export async function getAllContentChunks(
   tokenId: string,
   chunkCount: number
 ): Promise<string> {
-  if (chunkCount <= 0) return "";
+  if (chunkCount <= 0 || chunkCount > MAX_CONTENT_CHUNK_COUNT) return "";
   const chunks = await Promise.all(
     Array.from({ length: chunkCount }, (_, i) => getContentChunk(contract, tokenId, i))
   );
@@ -783,7 +784,7 @@ export async function getPaletteInfo(
       client.getState(contract, "palettes", [paletteId, "created"])
     ]);
     const sizeNum = toNumber(size);
-    if (!sizeNum) return null;
+    if (sizeNum <= 0 || sizeNum > MAX_PALETTE_SIZE) return null;
     return {
       paletteId,
       size: sizeNum,
