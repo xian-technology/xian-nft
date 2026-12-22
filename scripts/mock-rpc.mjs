@@ -41,9 +41,11 @@ function contentHashFor(token) {
 // gating (which mirrors the contract's require_operator check) can never match
 // a browser wallet, and you'll see "No registered operator match for …".
 //   MOCK_OPERATOR=<your 64-char address> npm run mock:rpc
+const DEFAULT_OPERATOR = "e".repeat(64);
+
 function resolveOperator() {
   const override = process.env.MOCK_OPERATOR?.trim();
-  if (!override) return "0".repeat(64);
+  if (!override) return DEFAULT_OPERATOR;
   if (!/^[0-9a-fA-F]{64}$/.test(override)) {
     console.warn(
       `[mock-rpc] MOCK_OPERATOR="${override}" is not a 64-char hex address; using it anyway.`
@@ -424,11 +426,13 @@ function stateValue(key) {
   if (dot === -1) return null;
 
   const contractName = key.slice(0, dot);
-  const collection = collectionByContract.get(contractName);
-  if (!collection) return null;
-
   const rest = key.slice(dot + 1);
   const [variable, ...keys] = rest.split(":");
+  // Everyone can afford most of the seeded listings.
+  if (contractName === "currency" && variable === "balances") return "1000";
+
+  const collection = collectionByContract.get(contractName);
+  if (!collection) return null;
 
   if (variable === "token_count") return String(collection.tokens.length);
 
@@ -605,7 +609,7 @@ const server = http.createServer((req, res) => {
 server.listen(PORT, HOST, () => {
   console.log(`Mock Xian NFT RPC ready at http://${HOST}:${PORT}`);
   console.log(`Operator identity: ${OPERATOR}`);
-  if (OPERATOR === "0".repeat(64)) {
+  if (OPERATOR === DEFAULT_OPERATOR) {
     console.log(
       "  (set MOCK_OPERATOR=<your wallet address> so the Create / Pixel-grid tabs see collections you operate)"
     );
