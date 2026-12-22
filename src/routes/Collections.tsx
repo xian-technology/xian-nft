@@ -1,92 +1,58 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Search, Layers, Plus, RefreshCw } from "lucide-react";
-import { useCollections } from "../hooks/useCollections";
-import { CollectionCard, CollectionCardSkeleton } from "../components/CollectionCard";
+import { Plus, Search } from "lucide-react";
+import { CollectionGrid, CollectionGridPlaceholder } from "../components/CollectionCard";
 import { EmptyState } from "../components/EmptyState";
+import { PageHeader } from "../components/PageHeader";
+import { RefreshButton } from "../components/RefreshButton";
+import { useCollections } from "../hooks/useCollections";
 
 export default function Collections() {
   const { collections, loading, refresh } = useCollections();
   const [query, setQuery] = useState("");
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return collections;
-    return collections.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        c.symbol.toLowerCase().includes(q) ||
-        c.contract.toLowerCase().includes(q) ||
-        c.description.toLowerCase().includes(q)
+  const shown = useMemo(() => {
+    const text = query.trim().toLowerCase();
+    return collections.filter((collection) =>
+      [collection.name, collection.symbol, collection.contract, collection.description].some((value) =>
+        value.toLowerCase().includes(text)
+      )
     );
   }, [collections, query]);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-8">
-      <header className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl md:text-4xl font-bold tracking-tight">Collections</h1>
-          <p className="text-base-content/60 mt-2">
-            Browse every XSC-0005 collection PixelSnek knows about.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            className="btn btn-ghost btn-sm gap-2"
-            onClick={() => refresh()}
-            disabled={loading}
-          >
-            <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Refresh
-          </button>
-          <Link to="/create" className="btn btn-primary btn-sm gap-2">
-            <Plus size={14} /> Register
-          </Link>
-        </div>
-      </header>
-
-      <div className="join w-full max-w-xl">
-        <span className="join-item btn btn-ghost no-animation pointer-events-none">
-          <Search size={16} />
-        </span>
+    <div className="shell">
+      <PageHeader title="Collections" description="Each one is a contract on Xian, checked against the XSC-0005 standard.">
+        <RefreshButton loading={loading} onClick={refresh} />
+        <Link to="/create?mode=register" className="btn"><Plus size={16} /> Add a collection</Link>
+      </PageHeader>
+      <div className="relative mb-8 max-w-md">
+        <Search size={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />
         <input
-          type="text"
-          className="join-item input input-bordered w-full"
-          placeholder="Search collections by name, symbol, or contract…"
+          type="search"
+          className="control pl-11"
+          aria-label="Search collections"
+          placeholder="Search collections"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(event) => setQuery(event.target.value)}
         />
       </div>
 
-      {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <CollectionCardSkeleton key={i} />
-          ))}
-        </div>
-      ) : filtered.length === 0 ? (
-        collections.length === 0 ? (
-          <EmptyState
-            icon={Layers}
-            title="No collections registered"
-            description="PixelSnek auto-discovers XSC-0005 collections from on-chain events. You can also register one manually if you know its contract address."
-          >
-            <Link to="/create" className="btn btn-primary btn-sm gap-2">
-              <Plus size={14} /> Register a collection
-            </Link>
-          </EmptyState>
-        ) : (
-          <EmptyState
-            icon={Search}
-            title="No matches"
-            description={`Nothing matches "${query}". Try a different search.`}
-          />
-        )
+      {loading && collections.length === 0 ? (
+        <CollectionGridPlaceholder />
+      ) : shown.length > 0 ? (
+        <CollectionGrid collections={shown} />
+      ) : collections.length > 0 ? (
+        <EmptyState title="No collection matches" description={`Nothing found for "${query}".`}>
+          <button type="button" className="btn" onClick={() => setQuery("")}>Clear search</button>
+        </EmptyState>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6">
-          {filtered.map((c) => (
-            <CollectionCard key={c.contract} collection={c} />
-          ))}
-        </div>
+        <EmptyState
+          title="No collections yet"
+          description="Collections appear here when they are used on the chain. If you know a contract name, you can add it yourself."
+        >
+          <Link to="/create?mode=register" className="btn btn-primary">Add a collection</Link>
+        </EmptyState>
       )}
     </div>
   );

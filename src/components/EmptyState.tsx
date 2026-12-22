@@ -1,25 +1,21 @@
-import type { ComponentType, ReactNode } from "react";
+import type { ReactNode } from "react";
+import { Logo } from "./Logo";
 
 interface EmptyStateProps {
-  icon: ComponentType<{ size?: number; className?: string }>;
   title: string;
   description?: string;
   children?: ReactNode;
 }
 
-export function EmptyState({ icon: Icon, title, description, children }: EmptyStateProps) {
+export function EmptyState({ title, description, children }: EmptyStateProps) {
   return (
-    <div className="glass rounded-2xl p-10 text-center">
-      <div className="empty-icon mb-4">
-        <Icon size={28} />
-      </div>
-      <h3 className="text-base font-semibold">{title}</h3>
-      {description && (
-        <p className="text-sm text-base-content/60 mt-2 max-w-md mx-auto">{description}</p>
-      )}
-      {children && (
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-2">{children}</div>
-      )}
+    <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
+      <span className="opacity-30 grayscale">
+        <Logo size={40} />
+      </span>
+      <h2 className="text-xl">{title}</h2>
+      {description && <p className="max-w-md text-muted">{description}</p>}
+      {children && <div className="mt-2 flex flex-wrap justify-center gap-2">{children}</div>}
     </div>
   );
 }

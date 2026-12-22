@@ -1,101 +1,83 @@
+import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Heart, Tag, ShoppingBag, Sparkles, Flame } from "lucide-react";
-import type { ActivityItem } from "../lib/activity";
-import { shortAddress } from "../lib/format";
-import { formatPrice } from "../lib/decimal";
-import { NATIVE_CURRENCY } from "../lib/constants";
+import { ArrowRight, Flame, Heart, ShoppingBag, Sparkles, Tag } from "lucide-react";
+import type { ActivityItem, ActivityKind } from "../lib/activity";
+import { timeAgo } from "../lib/format";
+import { tokenPath } from "../lib/routes";
+import { AddressLink } from "./AddressLink";
+import { Price } from "./Price";
 
-const KIND_META: Record<
-  ActivityItem["kind"],
-  { icon: typeof Sparkles; color: string; label: string }
-> = {
-  mint: { icon: Sparkles, color: "text-accent", label: "Minted" },
-  transfer: { icon: ArrowRight, color: "text-info", label: "Transfer" },
-  burn: { icon: Flame, color: "text-error", label: "Burned" },
-  list: { icon: Tag, color: "text-warning", label: "Listed" },
-  sale: { icon: ShoppingBag, color: "text-success", label: "Sale" },
-  like: { icon: Heart, color: "text-secondary", label: "Liked" }
+export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
+  sale: "Sold",
+  list: "Listed",
+  mint: "Minted",
+  transfer: "Transferred",
+  like: "Liked",
+  burn: "Burned"
 };
 
-export function ActivityFeed({ items }: { items: ActivityItem[] }) {
-  if (items.length === 0) {
-    return (
-      <div className="glass rounded-2xl p-8 text-center text-base-content/60 text-sm">
-        No activity yet. New mints, listings, sales and likes will appear here.
-      </div>
-    );
-  }
+const ICONS: Record<ActivityKind, typeof Tag> = {
+  sale: ShoppingBag,
+  list: Tag,
+  mint: Sparkles,
+  transfer: ArrowRight,
+  like: Heart,
+  burn: Flame
+};
+
+/** Events as readable lines: what happened, to which piece, between whom. */
+export function ActivityFeed({ items, showToken = true }: { items: ActivityItem[]; showToken?: boolean }) {
   return (
-    <div className="glass rounded-2xl overflow-hidden hairline">
-      <table className="table table-sm">
-        <thead className="text-xs uppercase tracking-wider">
-          <tr>
-            <th className="font-medium">Event</th>
-            <th className="font-medium">Token</th>
-            <th className="font-medium hidden md:table-cell">From</th>
-            <th className="font-medium hidden md:table-cell">To</th>
-            <th className="font-medium text-right">Price</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item) => {
-            const meta = KIND_META[item.kind];
-            const Icon = meta.icon;
-            const from = item.from || item.seller || item.account || "";
-            const to = item.to || item.buyer || "";
-            return (
-              <tr key={item.id} className="hover:bg-base-content/3">
-                <td>
-                  <span className={`flex items-center gap-2 text-sm font-medium ${meta.color}`}>
-                    <Icon size={14} /> {meta.label}
-                  </span>
-                </td>
-                <td>
-                  <Link
-                    to={`/collections/${item.contract}/token/${encodeURIComponent(item.tokenId)}`}
-                    className="font-mono text-xs hover:text-primary"
-                  >
-                    {item.tokenId}
-                  </Link>
-                  <div className="text-[10px] text-base-content/40 font-mono truncate max-w-[12rem]">
-                    {item.contract}
-                  </div>
-                </td>
-                <td className="hidden md:table-cell">
-                  {from ? (
-                    <Link to={`/profile/${from}`} className="font-mono text-xs hover:text-primary">
-                      {shortAddress(from)}
-                    </Link>
-                  ) : (
-                    <span className="text-base-content/30">—</span>
-                  )}
-                </td>
-                <td className="hidden md:table-cell">
-                  {to ? (
-                    <Link to={`/profile/${to}`} className="font-mono text-xs hover:text-primary">
-                      {shortAddress(to)}
-                    </Link>
-                  ) : (
-                    <span className="text-base-content/30">—</span>
-                  )}
-                </td>
-                <td className="text-right">
-                  {item.price != null ? (
-                    <span className="font-semibold">
-                      {formatPrice(item.price)}{" "}
-                      <span className="text-xs text-base-content/60">
-                        {item.currencyContract === NATIVE_CURRENCY ? "XIAN" : item.currencyContract}
-                      </span>
-                    </span>
-                  ) : (
-                    <span className="text-base-content/30">—</span>
-                  )}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+    <ul className="divide-y divide-line border-y border-line">
+      {items.map((item, index) => (
+        <ActivityRow key={item.id} item={item} index={index} showToken={showToken} />
+      ))}
+    </ul>
+  );
+}
+
+function ActivityRow({ item, index, showToken }: { item: ActivityItem; index: number; showToken: boolean }) {
+  const Icon = ICONS[item.kind];
+  const from = item.from || item.seller || item.account;
+  const to = item.to || item.buyer;
+  return (
+    <li
+      className="rise grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3 md:grid-cols-[auto_minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1fr)_6rem]"
+      style={{ "--i": index } as CSSProperties}
+    >
+      <span className={`notch grid size-9 place-items-center [--n:3px] ${item.kind === "sale" ? "bg-accent text-accent-content" : "bg-base-200"}`}>
+        <Icon size={16} />
+      </span>
+      <div className="min-w-0">
+        <p className="truncate font-semibold">
+          {ACTIVITY_LABELS[item.kind]}
+          {showToken && (
+            <Link to={tokenPath(item.contract, item.tokenId)} className="ml-1.5 hover:underline">
+              {item.tokenId}
+            </Link>
+          )}
+        </p>
+        {showToken && <p className="truncate text-sm text-muted">{item.contract}</p>}
+      </div>
+      <div className="order-last col-span-2 col-start-2 flex min-w-0 items-center gap-2 text-sm md:order-none md:col-span-1 md:col-start-auto">
+        {from && <AddressLink address={from} />}
+        {from && to && <ArrowRight size={14} className="shrink-0 text-muted" />}
+        {to && <AddressLink address={to} />}
+      </div>
+      <span className="text-right">
+        {item.price != null && <Price amount={item.price} currency={item.currencyContract} />}
+      </span>
+      <time dateTime={item.timestamp} title={item.timestamp} className="hidden text-right text-sm text-muted md:block">
+        {timeAgo(item.timestamp)}
+      </time>
+    </li>
+  );
+}
+
+export function ActivityPlaceholder({ rows }: { rows: number }) {
+  return (
+    <div className="space-y-3" role="status" aria-label="Loading activity">
+      {Array.from({ length: rows }, (_, i) => <div key={i} className="placeholder h-14" />)}
     </div>
   );
 }

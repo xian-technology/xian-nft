@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from "react";
-import { RefreshCw } from "lucide-react";
+import { EmptyState } from "./EmptyState";
 
 interface State {
   err: Error | null;
@@ -21,16 +21,12 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   render() {
     if (this.state.err) {
       return (
-        <div className="max-w-xl mx-auto px-4 py-16 text-center">
-          <div className="glass rounded-2xl p-8 space-y-4">
-            <h2 className="text-xl font-bold">Something broke</h2>
-            <p className="text-sm text-base-content/70 font-mono break-words">
-              {this.state.err.message}
-            </p>
-            <button className="btn btn-primary btn-sm gap-2" onClick={this.reset}>
-              <RefreshCw size={14} /> Try again
+        <div className="shell">
+          <EmptyState title="This page stopped working" description={this.state.err.message}>
+            <button type="button" className="btn btn-primary" onClick={this.reset}>
+              Try again
             </button>
-          </div>
+          </EmptyState>
         </div>
       );
     }

@@ -1,90 +1,105 @@
 import { useState } from "react";
-import { ShoppingBag, Loader2, ShieldCheck } from "lucide-react";
-import { approveAndBuy, type ListingInfo } from "../lib/nft";
-import { useToasts } from "../hooks/useToasts";
-import { formatPrice } from "../lib/decimal";
-import { NATIVE_CURRENCY } from "../lib/constants";
+import { Link } from "react-router-dom";
+import { Check } from "lucide-react";
+import { useTransaction } from "../hooks/useTransaction";
+import { approveAndBuy, type BuyStep, type ListingInfo, type TokenMetadata } from "../lib/nft";
+import { Dialog, DialogActions } from "./Dialog";
+import { PixelBurst } from "./PixelBurst";
+import { Price } from "./Price";
+import { SnekLoader } from "./Snek";
+import { TokenMedia } from "./TokenMedia";
 
-interface Props {
-  contract: string;
-  tokenId: string;
+const STEPS: { key: BuyStep; label: string; hint: string }[] = [
+  { key: "approve", label: "Approve the payment", hint: "Lets the collection take exactly this price." },
+  { key: "buy", label: "Buy the piece", hint: "Pays the seller and moves the piece to your wallet." }
+];
+
+export function BuyDialog({ token, listing, onClose, onBought }: {
+  token: TokenMetadata;
   listing: ListingInfo;
   onClose: () => void;
   onBought: () => void;
-}
-
-export function BuyDialog({ contract, tokenId, listing, onClose, onBought }: Props) {
-  const { push } = useToasts();
-  const [busy, setBusy] = useState(false);
-
-  const currencyLabel = listing.currencyContract === NATIVE_CURRENCY ? "XIAN" : listing.currencyContract;
+}) {
+  // Kept from the moment the dialog opened: the listing ends when the purchase goes through.
+  const [{ currencyContract, price }] = useState(listing);
+  const { busy, run } = useTransaction<"buy">();
+  const [step, setStep] = useState<BuyStep | "done" | null>(null);
+  const name = token.name || token.tokenId;
 
   async function buy() {
-    setBusy(true);
-    try {
-      // Pass the exact chain decimal string through — never run it through Number.
-      await approveAndBuy({
-        contract,
-        tokenId,
-        currencyContract: listing.currencyContract,
-        price: listing.price
-      });
-      push({
-        kind: "success",
-        title: "Purchase complete!",
-        message: `You now own ${tokenId}.`
-      });
-      onBought();
-      onClose();
-    } catch (e) {
-      push({
-        kind: "error",
-        title: "Purchase failed",
-        message: e instanceof Error ? e.message : "Unknown error"
-      });
-    } finally {
-      setBusy(false);
-    }
+    const bought = await run(
+      "buy",
+      // The exact chain decimal string goes through, never a JS number.
+      () => approveAndBuy({ contract: token.contract, tokenId: token.tokenId, currencyContract, price }, setStep),
+      { done: "Purchase complete", detail: name, failed: "Purchase failed" }
+    );
+    setStep(bought ? "done" : null);
+    if (bought) onBought();
+  }
+
+  if (step === "done") {
+    return (
+      <Dialog title="It's yours" description={`${name} is in your wallet now.`} onClose={onClose}>
+        <div className="relative mx-auto size-56">
+          <PixelBurst />
+          <div className="notch pop size-full bg-base-200"><TokenMedia token={token} preview /></div>
+        </div>
+        <DialogActions>
+          <button type="button" className="btn" onClick={onClose}>Close</button>
+          <Link to="/profile" className="btn btn-primary">See your art</Link>
+        </DialogActions>
+      </Dialog>
+    );
   }
 
   return (
-    <dialog open className="modal modal-open">
-      <div className="modal-box max-w-md">
-        <h3 className="font-bold text-lg flex items-center gap-2">
-          <ShoppingBag size={18} /> Complete purchase
-        </h3>
-        <div className="mt-5 space-y-4">
-          <div className="rounded-2xl bg-base-300 p-5 border border-base-content/5">
-            <div className="text-xs text-base-content/60 mb-1">You pay</div>
-            <div className="text-3xl font-bold break-all">
-              {formatPrice(listing.price)}{" "}
-              <span className="text-base font-normal text-base-content/70">{currencyLabel}</span>
-            </div>
-            <div className="text-xs text-base-content/50 font-mono mt-2 break-all">
-              token id: {tokenId}
-            </div>
-          </div>
-
-          <div className="text-xs text-base-content/60 flex items-start gap-2">
-            <ShieldCheck size={14} className="text-success shrink-0 mt-0.5" />
-            <span>
-              We'll request an <strong>approval</strong> for the exact price and then call{" "}
-              <code className="font-mono">buy</code> in a single flow. Royalties (if set by the
-              creator) are automatically routed to them by the contract.
-            </span>
-          </div>
-        </div>
-        <div className="modal-action">
-          <button className="btn btn-ghost" onClick={onClose} disabled={busy}>
-            Cancel
-          </button>
-          <button className="btn btn-primary gap-2" onClick={buy} disabled={busy}>
-            {busy ? <Loader2 size={14} className="animate-spin" /> : <ShoppingBag size={14} />}
-            Buy now
-          </button>
+    <Dialog title={`Buy ${name}`} busy={busy !== null} onClose={onClose}>
+      <div className="flex items-center gap-4 bg-base-200 p-4">
+        <div className="notch size-20 shrink-0 bg-panel [--n:3px]"><TokenMedia token={token} preview /></div>
+        <div className="min-w-0">
+          <p className="text-sm text-muted">You pay</p>
+          <Price amount={price} currency={currencyContract} className="text-2xl" />
         </div>
       </div>
-      <button className="modal-backdrop" onClick={onClose} aria-label="Close" />
-    </dialog>
+      <p className="mt-5 mb-3 font-semibold">Your wallet asks you twice:</p>
+      <ol className="space-y-4">
+        {STEPS.map(({ key, label, hint }, index) => (
+          <li key={key} className="flex gap-3">
+            <StepMark number={index + 1} state={stepState(key, step)} />
+            <div>
+              <p className="font-semibold">{label}</p>
+              <p className="text-sm text-muted">{hint}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <DialogActions>
+        <button type="button" className="btn" onClick={onClose} disabled={busy !== null}>Cancel</button>
+        <button type="button" className="btn btn-primary" onClick={buy} disabled={busy !== null}>
+          {busy ? <><SnekLoader /> Check your wallet</> : "Buy now"}
+        </button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+type StepState = "waiting" | "active" | "done";
+
+function stepState(key: BuyStep, current: BuyStep | null): StepState {
+  if (key === current) return "active";
+  return key === "approve" && current === "buy" ? "done" : "waiting";
+}
+
+function StepMark({ number, state }: { number: number; state: StepState }) {
+  if (state === "active") return <SnekLoader className="size-8 shrink-0" />;
+  if (state === "done") {
+    return (
+      <span className="notch pop grid size-8 shrink-0 place-items-center bg-accent text-accent-content [--n:3px]">
+        <Check size={18} />
+      </span>
+    );
+  }
+  return (
+    <span className="notch grid size-8 shrink-0 place-items-center bg-base-200 text-sm font-bold [--n:3px]">{number}</span>
   );
 }

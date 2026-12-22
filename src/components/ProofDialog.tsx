@@ -1,94 +1,57 @@
 import { useState } from "react";
-import { Award, Loader2 } from "lucide-react";
-import { proveOwnership } from "../lib/nft";
-import { useToasts } from "../hooks/useToasts";
+import { useTransaction } from "../hooks/useTransaction";
 import { MAX_PROOF_LENGTH } from "../lib/constants";
+import { proveOwnership, type TokenMetadata } from "../lib/nft";
+import { Dialog, DialogActions } from "./Dialog";
+import { Field } from "./Field";
+import { SnekLoader } from "./Snek";
 
-interface Props {
-  contract: string;
-  tokenId: string;
-  current: string;
+/** Lets an owner attach a public proof string to their token (`prove_ownership`). */
+export function ProofDialog({ token, onClose, onSaved }: {
+  token: TokenMetadata;
   onClose: () => void;
   onSaved: () => void;
-}
+}) {
+  const { busy, run } = useTransaction<"prove">();
+  const [proof, setProof] = useState(token.proof);
 
-/**
- * UI for the XSC-0005 `prove_ownership` write. Lets an owner attach a
- * short signed proof string to their token (for example, a signed
- * message linking their identity to the token). Anyone can read it
- * back from `token.proof`.
- */
-export function ProofDialog({ contract, tokenId, current, onClose, onSaved }: Props) {
-  const { push } = useToasts();
-  const [proof, setProof] = useState(current ?? "");
-  const [busy, setBusy] = useState(false);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const trimmed = proof.trim();
-    if (trimmed.length > MAX_PROOF_LENGTH) {
-      push({
-        kind: "error",
-        title: "Proof too long",
-        message: `Proof must be ≤ ${MAX_PROOF_LENGTH} characters.`
-      });
-      return;
-    }
-    setBusy(true);
-    try {
-      const result = await proveOwnership(contract, tokenId, trimmed);
-      if (result.receipt?.success === false) {
-        throw new Error(String(result.receipt.message ?? "Proof write failed"));
-      }
-      push({ kind: "success", title: "Ownership proof saved" });
-      onSaved();
-      onClose();
-    } catch (e) {
-      push({
-        kind: "error",
-        title: "Proof write failed",
-        message: e instanceof Error ? e.message : "Unknown error"
-      });
-    } finally {
-      setBusy(false);
-    }
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const saved = await run(
+      "prove",
+      () => proveOwnership(token.contract, token.tokenId, proof.trim()),
+      { done: "Proof saved", failed: "Could not save the proof" }
+    );
+    if (!saved) return;
+    onSaved();
+    onClose();
   }
 
   return (
-    <dialog open className="modal modal-open">
-      <form className="modal-box max-w-md" onSubmit={submit}>
-        <h3 className="font-bold text-lg flex items-center gap-2">
-          <Award size={18} /> Sign ownership proof
-        </h3>
-        <p className="text-sm text-base-content/60 mt-1">
-          Attach a short string (often a signed message from off-chain) to your token. Stored
-          on-chain in <code className="font-mono">token_data[token_id, "proof"]</code>.
-        </p>
-        <label className="form-control w-full mt-5">
-          <span className="label-text text-sm">Proof</span>
+    <Dialog
+      title="Ownership proof"
+      description="Attach a short public text to this piece, such as a signed message that links it to you."
+      busy={busy !== null}
+      onClose={onClose}
+    >
+      <form onSubmit={submit}>
+        <Field label="Proof" hint={`${proof.length} of ${MAX_PROOF_LENGTH} characters. Everyone can read it.`}>
           <textarea
-            className="textarea textarea-bordered w-full font-mono text-xs"
+            className="control"
             rows={5}
             value={proof}
-            onChange={(e) => setProof(e.target.value)}
+            onChange={(event) => setProof(event.target.value)}
             maxLength={MAX_PROOF_LENGTH}
-            placeholder="signed message, hash, or arbitrary attestation…"
+            autoFocus
           />
-          <span className="label-text-alt text-xs text-base-content/50 mt-1">
-            {proof.length} / {MAX_PROOF_LENGTH}
-          </span>
-        </label>
-        <div className="modal-action">
-          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
-            Cancel
+        </Field>
+        <DialogActions>
+          <button type="button" className="btn" onClick={onClose} disabled={busy !== null}>Cancel</button>
+          <button type="submit" className="btn btn-primary" disabled={busy !== null}>
+            {busy && <SnekLoader />} Save proof
           </button>
-          <button type="submit" className="btn btn-primary gap-2" disabled={busy}>
-            {busy ? <Loader2 size={14} className="animate-spin" /> : <Award size={14} />}
-            Save proof
-          </button>
-        </div>
+        </DialogActions>
       </form>
-      <button className="modal-backdrop" onClick={onClose} aria-label="Close" />
-    </dialog>
+    </Dialog>
   );
 }

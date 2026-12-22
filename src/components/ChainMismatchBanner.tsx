@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle } from "lucide-react";
 import { getClient, subscribeRpcEpoch } from "../lib/xian";
 import { useWallet } from "../hooks/useWallet";
+import { Notice } from "./Notice";
 
 /**
  * Warns when the connected wallet is on a different network than the node the
@@ -47,13 +47,10 @@ export function ChainMismatchBanner() {
   if (walletChainId === nodeChainId) return null;
 
   return (
-    <div className="bg-error/10 border-b border-error/30 text-error-content/90 px-4 py-2 text-sm flex items-center gap-2 justify-center text-center">
-      <AlertTriangle size={14} className="shrink-0" />
-      <span>
-        Your wallet is on <strong className="font-mono">{walletChainId}</strong> but this site is
-        reading <strong className="font-mono">{nodeChainId}</strong>. Transactions you submit
-        won't appear here until both use the same network.
-      </span>
-    </div>
+    <Notice>
+      Your wallet is on <strong>{walletChainId}</strong>, but this site shows{" "}
+      <strong>{nodeChainId}</strong>. What you buy or mint won't appear here until both use the
+      same network.
+    </Notice>
   );
 }

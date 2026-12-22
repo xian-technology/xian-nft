@@ -12,8 +12,6 @@ import { isSameAddress } from "../lib/format";
 export interface UseProfileResult {
   tokens: ScopedToken[] | null;
   loading: boolean;
-  /** True when we fell back to scanning every collection because the indexer was offline. */
-  fellBack: boolean;
   refresh: () => Promise<void>;
 }
 
@@ -25,8 +23,7 @@ export interface UseProfileResult {
  * and only loads metadata for tokens the user has actually touched.
  *
  * Fallback path: if the indexer returns nothing for a collection, scan the
- * full collection. We surface that via `fellBack` so the UI can warn the
- * user (the fallback is O(N) per collection and may be slow on real chains).
+ * full collection. This is O(N) per collection and may be slow on real chains.
  */
 export function useProfile(
   account: string | null | undefined,
@@ -34,7 +31,6 @@ export function useProfile(
 ): UseProfileResult {
   const [tokens, setTokens] = useState<ScopedToken[] | null>(null);
   const [loading, setLoading] = useState(false);
-  const [fellBack, setFellBack] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!account || collections.length === 0) {
@@ -43,19 +39,16 @@ export function useProfile(
       return;
     }
     setLoading(true);
-    setFellBack(false);
     try {
       const out: ScopedToken[] = [];
-      let fallback = false;
       for (const collection of collections) {
         try {
           let ids = await listTokenIdsTouchingAccount(collection.contract, account);
           if (ids.length === 0) {
             // Indexer returned nothing — either truly none, or no indexer
-            // for this collection. Do a full scan as a fallback and flag it.
+            // for this collection. Do a full scan as a fallback.
             const allIds = await listLiveTokenIds(collection.contract);
             const list = await loadTokensByIds(collection.contract, allIds);
-            if (list.length > 0) fallback = true;
             for (const t of list) {
               const meta = t.metadata;
               if (
@@ -84,7 +77,6 @@ export function useProfile(
         }
       }
       setTokens(out);
-      setFellBack(fallback);
     } finally {
       setLoading(false);
     }
@@ -98,5 +90,5 @@ export function useProfile(
     return unsub;
   }, [refresh]);
 
-  return { tokens, loading, fellBack, refresh };
+  return { tokens, loading, refresh };
 }

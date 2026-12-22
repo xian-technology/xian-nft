@@ -1,242 +1,136 @@
-import { useEffect, useState } from "react";
-import { KeyRound, Loader2 } from "lucide-react";
+import { useCallback, useState } from "react";
+import { useLoaded } from "../hooks/useLoaded";
+import { errorMessage, useTransaction } from "../hooks/useTransaction";
+import { useToasts } from "../hooks/useToasts";
+import { shortAddress } from "../lib/format";
 import {
-  approve as approveToken,
+  approve,
   getApproved,
   isApprovedForAll,
   revokeApproval,
-  setApprovalForAll
+  setApprovalForAll,
+  type TokenMetadata
 } from "../lib/nft";
-import { useToasts } from "../hooks/useToasts";
-import { shortAddress } from "../lib/format";
+import { Dialog } from "./Dialog";
+import { Field } from "./Field";
+import { SnekLoader } from "./Snek";
 
-interface Props {
-  contract: string;
-  tokenId: string;
-  owner: string;
-  account: string;
-  onClose: () => void;
-  onChanged: () => void;
+/** Lets an owner name accounts that may move this token, or all of their tokens here. */
+export function ApprovalsDialog({ token, onClose }: { token: TokenMetadata; onClose: () => void }) {
+  const transactions = useTransaction<"token" | "collection">();
+  return (
+    <Dialog
+      title="Who can move this piece"
+      description="Give access only to accounts and contracts you trust. They can move your art without asking you."
+      busy={transactions.busy !== null}
+      onClose={onClose}
+    >
+      <div className="space-y-7">
+        <TokenAccess token={token} {...transactions} />
+        <CollectionAccess token={token} {...transactions} />
+      </div>
+    </Dialog>
+  );
 }
 
-/**
- * UI for the XSC-0005 approval surface: per-token `approve` / `revoke`,
- * and collection-wide `set_approval_for_all`. Only the token owner can
- * grant these; the dialog is gated on `isOwner` upstream.
- */
-export function ApprovalsDialog({ contract, tokenId, owner, account, onClose, onChanged }: Props) {
-  const { push } = useToasts();
-  const [perToken, setPerToken] = useState("");
-  const [operator, setOperator] = useState("");
-  const [currentApproved, setCurrentApproved] = useState("");
-  const [operatorApproved, setOperatorApproved] = useState<Record<string, boolean>>({});
-  const [busy, setBusy] = useState<string | null>(null);
+type AccessProps = { token: TokenMetadata } & ReturnType<typeof useTransaction<"token" | "collection">>;
 
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const v = await getApproved(contract, tokenId).catch(() => "");
-      if (!cancelled) setCurrentApproved(v);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [contract, tokenId]);
+function TokenAccess({ token, busy, run }: AccessProps) {
+  const { contract, tokenId } = token;
+  const [address, setAddress] = useState("");
+  const loadApproved = useCallback(() => getApproved(contract, tokenId).catch(() => ""), [contract, tokenId]);
+  const { data: approved, reload } = useLoaded(loadApproved);
 
-  async function approveOne() {
-    if (!perToken.trim()) return;
-    setBusy("approve");
-    try {
-      const result = await approveToken(contract, tokenId, perToken.trim());
-      if (result.receipt?.success === false) {
-        throw new Error(String(result.receipt.message ?? "Approve failed"));
-      }
-      push({ kind: "success", title: "Approved", message: shortAddress(perToken.trim()) });
-      setCurrentApproved(perToken.trim());
-      onChanged();
-    } catch (e) {
-      push({
-        kind: "error",
-        title: "Approve failed",
-        message: e instanceof Error ? e.message : "Unknown error"
-      });
-    } finally {
-      setBusy(null);
+  async function change(action: () => Promise<unknown>, done: string) {
+    if (await run("token", action, { done, failed: "Could not change access" })) {
+      setAddress("");
+      reload();
     }
   }
-
-  async function revokeOne() {
-    setBusy("revoke");
-    try {
-      const result = await revokeApproval(contract, tokenId);
-      if (result.receipt?.success === false) {
-        throw new Error(String(result.receipt.message ?? "Revoke failed"));
-      }
-      push({ kind: "success", title: "Approval revoked" });
-      setCurrentApproved("");
-      onChanged();
-    } catch (e) {
-      push({
-        kind: "error",
-        title: "Revoke failed",
-        message: e instanceof Error ? e.message : "Unknown error"
-      });
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function checkOperator() {
-    if (!operator.trim()) return;
-    setBusy("query");
-    try {
-      const v = await isApprovedForAll(contract, owner, operator.trim());
-      setOperatorApproved((prev) => ({ ...prev, [operator.trim()]: v }));
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function setOperatorState(value: boolean) {
-    if (!operator.trim()) return;
-    setBusy("operator");
-    try {
-      const result = await setApprovalForAll(contract, operator.trim(), value);
-      if (result.receipt?.success === false) {
-        throw new Error(String(result.receipt.message ?? "Operator update failed"));
-      }
-      push({
-        kind: "success",
-        title: value ? "Operator approved" : "Operator removed",
-        message: shortAddress(operator.trim())
-      });
-      setOperatorApproved((prev) => ({ ...prev, [operator.trim()]: value }));
-      onChanged();
-    } catch (e) {
-      push({
-        kind: "error",
-        title: "Operator update failed",
-        message: e instanceof Error ? e.message : "Unknown error"
-      });
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  const queriedOperator = operator.trim();
-  const operatorState =
-    queriedOperator in operatorApproved ? operatorApproved[queriedOperator] : null;
 
   return (
-    <dialog open className="modal modal-open">
-      <div className="modal-box max-w-md">
-        <h3 className="font-bold text-lg flex items-center gap-2">
-          <KeyRound size={18} /> Manage approvals
-        </h3>
-        <p className="text-sm text-base-content/60 mt-1">
-          Signed-in as <span className="font-mono">{shortAddress(account)}</span>. Owner can grant a
-          single spender per token (`approve`) or operator-approve any address to manage every
-          token they own in this collection.
-        </p>
-
-        <div className="space-y-4 mt-5">
-          <div>
-            <div className="text-xs uppercase tracking-wider text-base-content/60">
-              Per-token spender
-            </div>
-            <div className="text-sm mt-1">
-              Currently approved:{" "}
-              {currentApproved ? (
-                <span className="font-mono">{shortAddress(currentApproved)}</span>
-              ) : (
-                <span className="text-base-content/40">none</span>
-              )}
-            </div>
-            <div className="join w-full mt-2">
-              <input
-                type="text"
-                className="join-item input input-bordered flex-1 font-mono text-xs"
-                placeholder="Spender address"
-                value={perToken}
-                onChange={(e) => setPerToken(e.target.value)}
-              />
-              <button
-                type="button"
-                className="join-item btn btn-primary"
-                onClick={approveOne}
-                disabled={busy != null}
-              >
-                {busy === "approve" ? <Loader2 size={14} className="animate-spin" /> : "Approve"}
-              </button>
-              {currentApproved && (
-                <button
-                  type="button"
-                  className="join-item btn btn-warning"
-                  onClick={revokeOne}
-                  disabled={busy != null}
-                >
-                  {busy === "revoke" ? <Loader2 size={14} className="animate-spin" /> : "Revoke"}
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="border-t border-base-content/5 pt-3">
-            <div className="text-xs uppercase tracking-wider text-base-content/60">
-              Collection-wide operator
-            </div>
-            <p className="text-xs text-base-content/50 mt-1">
-              Operators can transfer any token you own in this collection.
-            </p>
-            <div className="join w-full mt-2">
-              <input
-                type="text"
-                className="join-item input input-bordered flex-1 font-mono text-xs"
-                placeholder="Operator address"
-                value={operator}
-                onChange={(e) => setOperator(e.target.value)}
-              />
-              <button
-                type="button"
-                className="join-item btn btn-ghost"
-                onClick={checkOperator}
-                disabled={busy != null}
-              >
-                {busy === "query" ? <Loader2 size={14} className="animate-spin" /> : "Check"}
-              </button>
-            </div>
-            {operatorState !== null && (
-              <div className="text-xs mt-2 flex items-center gap-2">
-                <span className="text-base-content/60">Status:</span>
-                <span className={operatorState ? "text-success" : "text-base-content/50"}>
-                  {operatorState ? "approved" : "not approved"}
-                </span>
-                <button
-                  type="button"
-                  className="btn btn-xs btn-primary"
-                  onClick={() => setOperatorState(!operatorState)}
-                  disabled={busy != null}
-                >
-                  {busy === "operator" ? (
-                    <Loader2 size={12} className="animate-spin" />
-                  ) : operatorState ? (
-                    "Revoke"
-                  ) : (
-                    "Approve"
-                  )}
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="modal-action">
-          <button className="btn btn-ghost" onClick={onClose} disabled={busy != null}>
-            Close
-          </button>
-        </div>
+    <form
+      className="space-y-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void change(() => approve(contract, tokenId, address.trim()), "Access given");
+      }}
+    >
+      <Field label="This piece only" hint="One account at a time. A new one replaces the old one.">
+        <input className="control" value={address} onChange={(event) => setAddress(event.target.value)} placeholder="Xian address" />
+      </Field>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="submit" className="btn btn-sm" disabled={busy !== null || !address.trim()}>
+          {busy === "token" && <SnekLoader />} Give access
+        </button>
+        {approved && (
+          <>
+            <span className="text-sm" title={approved}>{shortAddress(approved)} has access</span>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={busy !== null}
+              onClick={() => void change(() => revokeApproval(contract, tokenId), "Access removed")}
+            >
+              Remove
+            </button>
+          </>
+        )}
       </div>
-      <button className="modal-backdrop" onClick={onClose} aria-label="Close" />
-    </dialog>
+    </form>
+  );
+}
+
+function CollectionAccess({ token, busy, run }: AccessProps) {
+  const { push } = useToasts();
+  const [address, setAddress] = useState("");
+  /** Access of the entered address, or null until it was checked. */
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+  const account = address.trim();
+
+  async function check(event: React.FormEvent) {
+    event.preventDefault();
+    try {
+      setAllowed(await isApprovedForAll(token.contract, token.owner, account));
+    } catch (error) {
+      push({ kind: "error", title: "Could not check access", message: errorMessage(error) });
+    }
+  }
+
+  async function change(value: boolean) {
+    const changed = await run(
+      "collection",
+      () => setApprovalForAll(token.contract, account, value),
+      { done: value ? "Access given" : "Access removed", failed: "Could not change access" }
+    );
+    if (changed) setAllowed(value);
+  }
+
+  return (
+    <form className="space-y-3 border-t border-line pt-6" onSubmit={check}>
+      <Field label="Everything you own in this collection" hint="Check an address first to see whether it has access.">
+        <input
+          className="control"
+          value={address}
+          onChange={(event) => {
+            setAddress(event.target.value);
+            setAllowed(null);
+          }}
+          placeholder="Xian address"
+        />
+      </Field>
+      <div className="flex flex-wrap items-center gap-2">
+        {allowed === null ? (
+          <button type="submit" className="btn btn-sm" disabled={busy !== null || !account}>Check access</button>
+        ) : (
+          <>
+            <span className="text-sm">{allowed ? "Has access" : "No access"}</span>
+            <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => void change(!allowed)}>
+              {busy === "collection" && <SnekLoader />} {allowed ? "Remove access" : "Give access"}
+            </button>
+          </>
+        )}
+      </div>
+    </form>
   );
 }

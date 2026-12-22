@@ -1,63 +1,58 @@
+import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import { Image as ImageIcon, Hash } from "lucide-react";
 import type { ContractMetadata } from "../lib/nft";
-import { fallbackDataUrl } from "../lib/content";
-import { safeMediaUrl } from "../lib/urls";
+import { collectionPath } from "../lib/routes";
+import { CollectionImage } from "./CollectionImage";
 
-export function CollectionCard({ collection }: { collection: ContractMetadata }) {
-  const fallback = fallbackDataUrl(collection.contract, collection.name);
-  const heroUrl = safeMediaUrl(collection.image) ?? fallback;
+const GRID = "grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3";
 
+export function CollectionGrid({ collections }: { collections: ContractMetadata[] }) {
+  return (
+    <div className={GRID}>
+      {collections.map((collection, index) => (
+        <CollectionCard key={collection.contract} collection={collection} index={index} />
+      ))}
+    </div>
+  );
+}
+
+function CollectionCard({ collection, index }: { collection: ContractMetadata; index: number }) {
   return (
     <Link
-      to={`/collections/${collection.contract}`}
-      className="group glass rounded-2xl overflow-hidden hairline hover:border-primary/40 transition-all"
+      to={collectionPath(collection.contract)}
+      className="group rise block min-w-0"
+      style={{ "--i": index } as CSSProperties}
     >
-      <div className="aspect-[16/9] relative bg-base-300 overflow-hidden">
-        <img
-          src={heroUrl}
-          alt={collection.name}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-          onError={(e) => {
-            (e.currentTarget as HTMLImageElement).src = fallback;
-          }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-base-300/80 via-base-300/10 to-transparent" />
-        <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2">
-          <h3 className="font-bold text-lg leading-tight drop-shadow-lg truncate">{collection.name}</h3>
-          {collection.symbol && (
-            <span className="badge badge-ghost bg-base-100/70 backdrop-blur-md font-mono text-xs shrink-0">
-              {collection.symbol}
-            </span>
-          )}
+      <div className="notch aspect-[16/10] overflow-hidden bg-base-200">
+        <div className="size-full transition-transform duration-500 ease-snap group-hover:scale-104">
+          <CollectionImage collection={collection} />
         </div>
       </div>
-      <div className="p-4">
-        <p className="text-sm text-base-content/60 line-clamp-2 min-h-[2.5em]">
-          {collection.description || "An XSC-0005 collection on the Xian network."}
-        </p>
-        <div className="flex items-center justify-between mt-3 text-xs text-base-content/60">
-          <span className="flex items-center gap-1.5">
-            <ImageIcon size={12} /> {collection.tokenCount} items
-          </span>
-          <span className="flex items-center gap-1.5 font-mono">
-            <Hash size={12} /> {collection.contract}
-          </span>
-        </div>
+      <div className="mt-3 flex items-baseline justify-between gap-4">
+        <h3 className="truncate text-lg group-hover:underline">{collection.name}</h3>
+        <span className="shrink-0 text-sm text-muted">{pieces(collection.tokenCount)}</span>
       </div>
+      {collection.description && (
+        <p className="mt-1 line-clamp-2 text-[0.9375rem] text-muted">{collection.description}</p>
+      )}
     </Link>
   );
 }
 
-export function CollectionCardSkeleton() {
+export function pieces(count: number): string {
+  return count === 1 ? "1 piece" : `${count} pieces`;
+}
+
+export function CollectionGridPlaceholder() {
   return (
-    <div className="glass rounded-2xl overflow-hidden hairline">
-      <div className="aspect-[16/9] shimmer" />
-      <div className="p-4 space-y-2">
-        <div className="shimmer h-4 w-3/4 rounded" />
-        <div className="shimmer h-3 w-full rounded" />
-        <div className="shimmer h-3 w-1/2 rounded" />
-      </div>
+    <div className={GRID} role="status" aria-label="Loading collections">
+      {Array.from({ length: 3 }, (_, i) => (
+        <div key={i}>
+          <div className="placeholder notch aspect-[16/10]" />
+          <div className="placeholder mt-3 h-5 w-1/2" />
+          <div className="placeholder mt-2 h-4 w-full" />
+        </div>
+      ))}
     </div>
   );
 }

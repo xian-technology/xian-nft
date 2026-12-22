@@ -1,109 +1,82 @@
 import { useState } from "react";
-import { Tag, Loader2 } from "lucide-react";
-import { listForSale } from "../lib/nft";
-import { useToasts } from "../hooks/useToasts";
+import { useTransaction } from "../hooks/useTransaction";
 import { isPositiveDecimal, toDecimalString } from "../lib/decimal";
-import { NATIVE_CURRENCY } from "../lib/constants";
+import { listForSale, type ListingInfo, type TokenMetadata } from "../lib/nft";
+import { Dialog, DialogActions } from "./Dialog";
+import { Field } from "./Field";
+import { SnekLoader } from "./Snek";
 
-interface Props {
-  contract: string;
-  tokenId: string;
+export function ListingDialog({ token, listing, onClose, onListed }: {
+  token: TokenMetadata;
+  /** The current listing. A new one replaces it in a single transaction. */
+  listing: ListingInfo | null;
   onClose: () => void;
   onListed: () => void;
-}
+}) {
+  const { busy, run } = useTransaction<"list">();
+  const [price, setPrice] = useState(listing?.price ?? "");
+  const [reservedFor, setReservedFor] = useState(listing?.reservedFor ?? "");
+  const name = token.name || token.tokenId;
+  const valid = isPositiveDecimal(price);
 
-export function ListingDialog({ contract, tokenId, onClose, onListed }: Props) {
-  const { push } = useToasts();
-  const [price, setPrice] = useState("");
-  const [reservedFor, setReservedFor] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!isPositiveDecimal(price)) {
-      push({ kind: "error", title: "Invalid price", message: "Price must be a positive decimal." });
-      return;
-    }
-    const priceStr = toDecimalString(price);
-    setBusy(true);
-    try {
-      const result = await listForSale({
-        contract,
-        tokenId,
-        price: priceStr,
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const exactPrice = toDecimalString(price);
+    const listed = await run(
+      "list",
+      () => listForSale({
+        contract: token.contract,
+        tokenId: token.tokenId,
+        price: exactPrice,
         reservedFor: reservedFor.trim() || undefined
-      });
-      if (result.receipt?.success === false) {
-        throw new Error(String(result.receipt.message ?? "Listing failed"));
-      }
-      push({ kind: "success", title: "Listed for sale", message: `${tokenId} priced at ${priceStr}` });
-      onListed();
-      onClose();
-    } catch (e) {
-      push({
-        kind: "error",
-        title: "Failed to list",
-        message: e instanceof Error ? e.message : "Unknown error"
-      });
-    } finally {
-      setBusy(false);
-    }
+      }),
+      { done: listing ? "Price changed" : "Listed for sale", detail: `${name} for ${exactPrice} XIAN`, failed: "Could not list" }
+    );
+    if (!listed) return;
+    onListed();
+    onClose();
   }
 
   return (
-    <dialog open className="modal modal-open">
-      <form className="modal-box max-w-md" onSubmit={submit}>
-        <h3 className="font-bold text-lg flex items-center gap-2">
-          <Tag size={18} /> List for sale
-        </h3>
-        <p className="text-sm text-base-content/60 mt-1">
-          Anyone holding native XIAN can buy your NFT instantly.
-        </p>
-        <div className="space-y-3 mt-5">
-          <div className="rounded-xl border border-base-content/10 bg-base-200 px-3 py-2">
-            <span className="text-xs text-base-content/60">Payment token</span>
-            <p className="font-mono text-sm mt-0.5">{NATIVE_CURRENCY} (native XIAN)</p>
-          </div>
-          <label className="form-control w-full">
-            <span className="label-text text-sm">Price</span>
+    <Dialog
+      title={listing ? `Change the price of ${name}` : `Sell ${name}`}
+      description="It stays in your wallet until someone buys it. You can cancel at any time."
+      busy={busy !== null}
+      onClose={onClose}
+    >
+      <form className="space-y-5" onSubmit={submit}>
+        <Field label="Price" hint={token.royaltyBps > 0 && `${token.royaltyBps / 100}% of the price goes to the royalty receiver, unless that is you.`}>
+          <div className="relative">
             <input
-              type="number"
-              step="any"
-              min="0"
-              className="input input-bordered w-full"
+              className="control pr-16 text-xl font-bold"
+              inputMode="decimal"
+              autoComplete="off"
               value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              placeholder="100"
+              onChange={(event) => setPrice(event.target.value)}
+              placeholder="0"
+              aria-invalid={price !== "" && !valid}
               required
+              autoFocus
             />
-          </label>
-          <label className="form-control w-full">
-            <span className="label-text text-sm">
-              Reserved for <span className="text-base-content/50">(optional)</span>
-            </span>
-            <input
-              type="text"
-              className="input input-bordered w-full font-mono text-xs"
-              value={reservedFor}
-              onChange={(e) => setReservedFor(e.target.value)}
-              placeholder="64-char address"
-            />
-            <span className="label-text-alt text-xs text-base-content/50 mt-1">
-              Only this address will be allowed to buy.
-            </span>
-          </label>
-        </div>
-        <div className="modal-action">
-          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
-            Cancel
+            <span className="absolute top-1/2 right-4 -translate-y-1/2 text-sm font-semibold text-muted">XIAN</span>
+          </div>
+          {price !== "" && !valid && <span className="block text-sm text-danger">Enter a number above 0.</span>}
+        </Field>
+        <Field label="Only for one buyer" optional hint="If you enter an address, nobody else can buy the piece.">
+          <input
+            className="control"
+            value={reservedFor}
+            onChange={(event) => setReservedFor(event.target.value)}
+            placeholder="Xian address"
+          />
+        </Field>
+        <DialogActions>
+          <button type="button" className="btn" onClick={onClose} disabled={busy !== null}>Cancel</button>
+          <button type="submit" className="btn btn-primary" disabled={busy !== null || !valid}>
+            {busy && <SnekLoader />} {listing ? "Change price" : "List for sale"}
           </button>
-          <button type="submit" className="btn btn-primary gap-2" disabled={busy}>
-            {busy ? <Loader2 size={14} className="animate-spin" /> : <Tag size={14} />}
-            List
-          </button>
-        </div>
+        </DialogActions>
       </form>
-      <button className="modal-backdrop" onClick={onClose} aria-label="Close" />
-    </dialog>
+    </Dialog>
   );
 }

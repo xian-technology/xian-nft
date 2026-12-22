@@ -1,148 +1,56 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  fetchPalette,
-  paletteColorToCss,
-  pixelsToFrames,
-  type ResolvedPalette
-} from "../lib/pixelgrid";
+import { useEffect, useMemo, useState } from "react";
+import { fetchPalette, pixelsToFrames, type ResolvedPalette } from "../lib/pixelgrid";
+import type { TokenMetadata } from "../lib/nft";
+import { PixelFrames } from "./PixelFrames";
 
-export interface PixelGridCanvasProps {
-  contract: string;
-  paletteId: string;
-  width: number;
-  height: number;
-  frameCount: number;
-  frameDelayMs: number;
-  pixels: string;
-  /** Optional className applied to the wrapper. */
-  className?: string;
-  /** Render at this many CSS pixels per pixel-art cell (default: auto-fit). */
-  cellSize?: number;
-}
-
-function prefersReducedMotion(): boolean {
-  if (typeof window === "undefined" || !window.matchMedia) return false;
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-/**
- * Renders an XSC-0005 PixelGrid token by decoding the `palette-index-64`
- * string against the on-chain palette, then drawing each frame to a
- * canvas at native resolution. CSS scales it up with image-rendering:
- * pixelated so the art stays crisp at any size.
- *
- * Animated tokens cycle through frames at `frame_delay_ms`; honors
- * `prefers-reduced-motion` by holding on the first frame.
- */
-export function PixelGridCanvas(props: PixelGridCanvasProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+/** Renders an XSC-0005 PixelGrid token with its palette from the chain. */
+export function PixelGridCanvas({ token }: { token: TokenMetadata }) {
+  const { contract, paletteId, width, height, frameDelayMs, content } = token;
+  const frameCount = token.frameCount || 1;
   const [palette, setPalette] = useState<ResolvedPalette | null>(null);
-  const [paletteError, setPaletteError] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    setPaletteError(false);
-    void fetchPalette(props.contract, props.paletteId)
-      .then((p) => {
+    setUnavailable(false);
+    setPalette(null);
+    void fetchPalette(contract, paletteId)
+      .catch(() => null)
+      .then((loaded) => {
         if (cancelled) return;
-        if (!p) setPaletteError(true);
-        setPalette(p);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setPalette(null);
-        setPaletteError(true);
+        setPalette(loaded);
+        setUnavailable(!loaded);
       });
     return () => {
       cancelled = true;
     };
-  }, [props.contract, props.paletteId]);
+  }, [contract, paletteId]);
 
   const frames = useMemo(() => {
     try {
-      return pixelsToFrames({
-        paletteId: props.paletteId,
-        width: props.width,
-        height: props.height,
-        frameCount: props.frameCount,
-        frameDelayMs: props.frameDelayMs,
-        pixels: props.pixels
-      });
+      return pixelsToFrames({ paletteId, width, height, frameCount, frameDelayMs, pixels: content });
     } catch {
       return null;
     }
-  }, [
-    props.paletteId,
-    props.width,
-    props.height,
-    props.frameCount,
-    props.frameDelayMs,
-    props.pixels
-  ]);
+  }, [paletteId, width, height, frameCount, frameDelayMs, content]);
 
-  // Drawing loop.
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || !palette || !frames || frames.length === 0) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    canvas.width = props.width;
-    canvas.height = props.height;
-    ctx.imageSmoothingEnabled = false;
-
-    const colors = palette.colors.map(paletteColorToCss);
-    const draw = (frameIndex: number) => {
-      const frame = frames[frameIndex];
-      if (!frame) return;
-      ctx.clearRect(0, 0, props.width, props.height);
-      for (let y = 0; y < props.height; y++) {
-        for (let x = 0; x < props.width; x++) {
-          const palIdx = frame.indices[y * props.width + x];
-          const color = colors[palIdx] ?? "transparent";
-          if (color === "transparent") continue;
-          ctx.fillStyle = color;
-          ctx.fillRect(x, y, 1, 1);
-        }
-      }
-    };
-
-    draw(0);
-    if (frames.length <= 1 || prefersReducedMotion()) return;
-    let frameIndex = 0;
-    const interval = window.setInterval(() => {
-      frameIndex = (frameIndex + 1) % frames.length;
-      draw(frameIndex);
-    }, Math.max(1, props.frameDelayMs));
-    return () => window.clearInterval(interval);
-  }, [palette, frames, props.width, props.height, props.frameDelayMs]);
-
-  if (paletteError) {
+  if (unavailable || !frames) {
     return (
-      <div
-        className={`w-full h-full flex flex-col items-center justify-center bg-base-200 text-base-content/50 ${props.className ?? ""}`}
-      >
-        <span className="text-xs font-mono">Palette {props.paletteId} unavailable</span>
+      <div className="grid size-full place-items-center p-4 text-center text-sm text-muted">
+        {frames ? `Palette "${paletteId}" could not be loaded` : "The pixel data of this token is damaged"}
       </div>
     );
   }
-
-  if (!palette || !frames) {
-    return (
-      <div className={`w-full h-full shimmer ${props.className ?? ""}`} aria-busy="true" />
-    );
-  }
+  if (!palette) return <div className="placeholder size-full" aria-busy="true" />;
 
   return (
-    <div
-      className={`w-full h-full flex items-center justify-center bg-base-200 ${props.className ?? ""}`}
-    >
-      <canvas
-        ref={canvasRef}
-        className="w-full h-full object-contain pixelated"
-        style={{ imageRendering: "pixelated" }}
-        aria-label="Pixel art"
-      />
-    </div>
+    <PixelFrames
+      width={width}
+      height={height}
+      colors={palette.colors}
+      frames={frames}
+      frameDelayMs={frameDelayMs}
+      label={token.name || token.tokenId}
+    />
   );
 }

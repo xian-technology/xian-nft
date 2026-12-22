@@ -1,194 +1,113 @@
-import { useMemo, useState } from "react";
-import { useParams, Link } from "react-router-dom";
-import { Wallet, ImageIcon, Tag, Sparkles, Copy, Check, AlertTriangle } from "lucide-react";
-import { useWallet } from "../hooks/useWallet";
-import { useCollections } from "../hooks/useCollections";
-import { useToasts } from "../hooks/useToasts";
-import { useProfile } from "../hooks/useProfile";
-import { Hover3DCard, Hover3DCardSkeleton } from "../components/Hover3DCard";
-import { EmptyState } from "../components/EmptyState";
+import { useMemo } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
-import { copyToClipboard, isSameAddress, shortAddress } from "../lib/format";
+import { CopyButton } from "../components/CopyButton";
+import { EmptyState } from "../components/EmptyState";
+import { Segmented } from "../components/Segmented";
+import { TokenGrid, TokenGridPlaceholder } from "../components/TokenCard";
+import { useCollections } from "../hooks/useCollections";
+import { useProfile } from "../hooks/useProfile";
+import { useWallet } from "../hooks/useWallet";
+import { isSameAddress, shortAddress } from "../lib/format";
+import type { ScopedToken } from "../lib/tokens";
 
-type Tab = "owned" | "listed" | "created";
+const TABS = {
+  owned: {
+    label: "Owned",
+    includes: ({ token }: ScopedToken, account: string) => isSameAddress(token.metadata.owner, account),
+    empty: "No art yet",
+    hint: "Pieces you buy, receive or mint for yourself show up here."
+  },
+  listed: {
+    label: "For sale",
+    includes: ({ token }: ScopedToken, account: string) => isSameAddress(token.listing?.seller, account),
+    empty: "Nothing for sale",
+    hint: "Open a piece you own and choose a price to sell it."
+  },
+  created: {
+    label: "Created",
+    includes: ({ token }: ScopedToken, account: string) => isSameAddress(token.metadata.creator, account),
+    empty: "Nothing created yet",
+    hint: "Upload a file or draw pixel art to mint your first piece."
+  }
+};
+
+type Tab = keyof typeof TABS;
+const TAB_KEYS = Object.keys(TABS) as Tab[];
 
 export default function Profile() {
-  const { address: paramAddress } = useParams<{ address?: string }>();
   const wallet = useWallet();
-  const account = paramAddress || wallet.account;
-  const isSelf = !!wallet.account && isSameAddress(wallet.account, account);
-  const { push } = useToasts();
-
-  const { collections } = useCollections();
-  const { tokens, fellBack } = useProfile(account, collections);
-  const [tab, setTab] = useState<Tab>("owned");
-  const [copied, setCopied] = useState(false);
-
-  const filtered = useMemo(() => {
-    if (!tokens) return null;
-    switch (tab) {
-      case "owned":
-        return tokens.filter((t) => isSameAddress(t.token.metadata.owner, account));
-      case "listed":
-        return tokens.filter((t) => isSameAddress(t.token.listing?.seller, account));
-      case "created":
-        return tokens.filter((t) => isSameAddress(t.token.metadata.creator, account));
-    }
-  }, [tokens, tab, account]);
-
-  async function copyAddr() {
-    if (!account) return;
-    if (await copyToClipboard(account)) {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1200);
-      push({ kind: "success", title: "Address copied" });
-    }
-  }
-
-  if (!account) {
-    return (
-      <div className="max-w-2xl mx-auto px-4 py-16">
-        <EmptyState
-          icon={Wallet}
-          title="Connect to see your profile"
-          description="Connect your Xian wallet to view the NFTs you own, created, and listed for sale."
-        >
-          <button className="btn btn-primary btn-sm" onClick={() => wallet.connect()}>
-            Connect wallet
-          </button>
-        </EmptyState>
-      </div>
-    );
-  }
-
-  const stats = {
-    owned: tokens?.filter((t) => isSameAddress(t.token.metadata.owner, account)).length ?? null,
-    listed: tokens?.filter((t) => isSameAddress(t.token.listing?.seller, account)).length ?? null,
-    created: tokens?.filter((t) => isSameAddress(t.token.metadata.creator, account)).length ?? null
-  };
-
+  const account = useParams<{ address?: string }>().address ?? wallet.account;
+  if (account) return <Portfolio account={account} isSelf={isSameAddress(wallet.account, account)} />;
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-8">
-      {/* Profile header */}
-      <header className="glass rounded-2xl p-6 flex flex-col md:flex-row md:items-center gap-6">
-        <Avatar address={account} />
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight">
-              {isSelf ? "Your collection" : "Profile"}
-            </h1>
-            {isSelf && (
-              <span className="badge badge-primary badge-sm gap-1">
-                <Sparkles size={10} /> You
-              </span>
-            )}
-          </div>
-          <button
-            className="flex items-center gap-2 text-sm font-mono text-base-content/60 hover:text-primary mt-1"
-            onClick={copyAddr}
-          >
-            {copied ? <Check size={12} className="text-success" /> : <Copy size={12} />}
-            {account}
-          </button>
-          <p className="text-xs text-base-content/50 mt-1">{shortAddress(account)}</p>
-        </div>
-        <div className="grid grid-cols-3 gap-3">
-          <Stat label="Owned" value={stats.owned ?? "—"} />
-          <Stat label="Listed" value={stats.listed ?? "—"} />
-          <Stat label="Created" value={stats.created ?? "—"} />
-        </div>
-      </header>
-
-      {fellBack && (
-        <div className="alert alert-warning text-sm">
-          <AlertTriangle size={14} />
-          <span>
-            Indexer didn't return token history for one or more known collections — fell
-            back to scanning every token, which can be slow.
-          </span>
-        </div>
-      )}
-
-      {/* Tabs */}
-      <div role="tablist" className="tabs tabs-boxed w-fit">
-        <button
-          role="tab"
-          className={`tab gap-2 ${tab === "owned" ? "tab-active" : ""}`}
-          onClick={() => setTab("owned")}
-        >
-          <ImageIcon size={14} /> Owned
+    <div className="shell">
+      <EmptyState
+        title="Your art, in one place"
+        description="Connect your wallet to see the pieces you own, sell and created."
+      >
+        <button type="button" className="btn btn-primary" onClick={wallet.connect} disabled={wallet.connecting}>
+          Connect wallet
         </button>
-        <button
-          role="tab"
-          className={`tab gap-2 ${tab === "listed" ? "tab-active" : ""}`}
-          onClick={() => setTab("listed")}
-        >
-          <Tag size={14} /> Listed
-        </button>
-        <button
-          role="tab"
-          className={`tab gap-2 ${tab === "created" ? "tab-active" : ""}`}
-          onClick={() => setTab("created")}
-        >
-          <Sparkles size={14} /> Created
-        </button>
-      </div>
-
-      {filtered == null ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Hover3DCardSkeleton key={i} />
-          ))}
-        </div>
-      ) : filtered.length === 0 ? (
-        <EmptyState
-          icon={tab === "listed" ? Tag : tab === "created" ? Sparkles : ImageIcon}
-          title={
-            tab === "owned"
-              ? "No NFTs owned"
-              : tab === "listed"
-                ? "No active listings"
-                : "Nothing created yet"
-          }
-          description={
-            isSelf
-              ? "Head to Explore to start collecting, or Create to mint your first NFT."
-              : "This wallet has nothing here."
-          }
-        >
-          {isSelf && (
-            <>
-              <Link to="/" className="btn btn-ghost btn-sm">
-                Explore
-              </Link>
-              <Link to="/create" className="btn btn-primary btn-sm">
-                Create
-              </Link>
-            </>
-          )}
-        </EmptyState>
-      ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 lg:gap-6">
-          {filtered.map(({ token, collection }) => (
-            <Hover3DCard
-              key={`${collection.contract}:${token.metadata.tokenId}`}
-              contract={collection.contract}
-              token={token.metadata}
-              listing={token.listing}
-              collectionName={collection.name}
-            />
-          ))}
-        </div>
-      )}
+        <Link to="/market" className="btn">Browse the market</Link>
+      </EmptyState>
     </div>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string | number }) {
+function Portfolio({ account, isSelf }: { account: string; isSelf: boolean }) {
+  const { collections, loading: loadingCollections } = useCollections();
+  const { tokens, loading } = useProfile(account, collections);
+  const [params, setParams] = useSearchParams();
+  const tab = TAB_KEYS.find((key) => key === params.get("tab")) ?? "owned";
+
+  const byTab = useMemo(() => {
+    const select = (key: Tab) => (tokens ?? []).filter((item) => TABS[key].includes(item, account));
+    return { owned: select("owned"), listed: select("listed"), created: select("created") };
+  }, [tokens, account]);
+  const pending = loadingCollections || loading || tokens === null;
+  const items = byTab[tab];
+
   return (
-    <div className="text-center px-3 py-2 rounded-xl bg-base-content/5">
-      <div className="text-xl font-bold gradient-text">{value}</div>
-      <div className="text-[10px] uppercase tracking-wider text-base-content/60">{label}</div>
+    <div className="shell">
+      <header className="flex items-center gap-5 pt-10 pb-8 md:gap-7 md:pt-14">
+        <div className="notch size-20 md:size-28">
+          <Avatar address={account} className="size-full" />
+        </div>
+        <div className="min-w-0">
+          <h1 className="text-3xl md:text-5xl">{isSelf ? "Your art" : shortAddress(account)}</h1>
+          <CopyButton value={account} label="address">
+            {isSelf ? shortAddress(account) : "Copy full address"}
+          </CopyButton>
+        </div>
+      </header>
+
+      <div className="mb-8 max-w-md">
+        <Segmented
+          label="Pieces"
+          options={TAB_KEYS.map((key) => ({
+            value: key,
+            label: TABS[key].label,
+            count: pending ? null : byTab[key].length
+          }))}
+          value={tab}
+          onChange={(value) => setParams({ tab: value }, { replace: true })}
+        />
+      </div>
+
+      {pending ? (
+        <TokenGridPlaceholder count={4} />
+      ) : items.length > 0 ? (
+        <TokenGrid key={tab} items={items} />
+      ) : (
+        <EmptyState title={TABS[tab].empty} description={isSelf ? TABS[tab].hint : undefined}>
+          {isSelf && (
+            <>
+              <Link to="/market" className="btn btn-primary">Browse the market</Link>
+              <Link to="/create" className="btn">Create a piece</Link>
+            </>
+          )}
+        </EmptyState>
+      )}
     </div>
   );
 }

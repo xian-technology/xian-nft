@@ -1,324 +1,229 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Sparkles, ArrowRight, Tag, Compass, Layers, Plus } from "lucide-react";
-import { useCollections } from "../hooks/useCollections";
-import { Hover3DCard, Hover3DCardSkeleton } from "../components/Hover3DCard";
-import { CollectionCard, CollectionCardSkeleton } from "../components/CollectionCard";
-import { ActivityFeed } from "../components/ActivityFeed";
+import { ArrowRight, Pencil } from "lucide-react";
+import { ActivityFeed, ActivityPlaceholder } from "../components/ActivityFeed";
+import { CollectionGrid, CollectionGridPlaceholder, pieces } from "../components/CollectionCard";
 import { EmptyState } from "../components/EmptyState";
-import {
-  listAllTokenIds,
-  listRecentListings,
-  loadTokensByIds,
-  type TokenWithListing
-} from "../lib/tokens";
-import { loadActivity, type ActivityItem } from "../lib/activity";
+import { Logo } from "../components/Logo";
+import { Price } from "../components/Price";
+import { Snek } from "../components/Snek";
+import { TokenGrid, TokenGridPlaceholder } from "../components/TokenCard";
+import { TokenMedia } from "../components/TokenMedia";
+import { useLoaded } from "../hooks/useLoaded";
+import { useMarket } from "../hooks/useMarket";
+import { loadActivity } from "../lib/activity";
+import { arrangeTokens, loadShowcase } from "../lib/market";
 import type { ContractMetadata } from "../lib/nft";
+import { tokenPath } from "../lib/routes";
+import type { ScopedToken } from "../lib/tokens";
 
-interface FeaturedToken {
-  token: TokenWithListing;
-  collection: ContractMetadata;
-}
+const HERO_PICKS = 4;
+const ROW = 4;
+const loadRecentActivity = () => loadActivity(6);
 
 export default function Home() {
-  const { collections, loading: loadingCollections } = useCollections();
-  const [featured, setFeatured] = useState<FeaturedToken[] | null>(null);
-  const [activity, setActivity] = useState<ActivityItem[] | null>(null);
-
-  // Hot listings — indexer-driven. For each known collection, pull a slice of
-  // recent `TokenListed` events and load metadata only for those few IDs.
-  // Falls back to "first N tokens" when the indexer doesn't return listings.
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      if (collections.length === 0) {
-        setFeatured([]);
-        return;
-      }
-      const top = collections.slice(0, 6);
-      const buckets = await Promise.all(
-        top.map(async (collection) => {
-          let ids = await listRecentListings(collection.contract, 4).catch(() => [] as string[]);
-          if (ids.length === 0) {
-            // Fallback when indexer has nothing for this collection.
-            const allIds = await listAllTokenIds(collection.contract).catch(
-              () => [] as string[]
-            );
-            ids = allIds.slice(0, 2);
-          }
-          const loaded = await loadTokensByIds(collection.contract, ids).catch(
-            () => [] as TokenWithListing[]
-          );
-          return loaded.map((token) => ({ token, collection }));
-        })
-      );
-      if (cancelled) return;
-      const allTokens = buckets.flat();
-      allTokens.sort((a, b) => {
-        const al = a.token.listing ? 1 : 0;
-        const bl = b.token.listing ? 1 : 0;
-        if (al !== bl) return bl - al;
-        return b.token.metadata.likes - a.token.metadata.likes;
-      });
-      setFeatured(allTokens.slice(0, 8));
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [collections]);
-
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      const items = await loadActivity(12);
-      if (!cancelled) setActivity(items);
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [collections]);
-
-  const heroTokens = useMemo(() => (featured ?? []).slice(0, 3), [featured]);
+  const { collections, loadingCollections, items } = useMarket(loadShowcase, 8);
+  const { data: activity } = useLoaded(loadRecentActivity);
+  const popular = useMemo(
+    () => items && arrangeTokens(items, { query: "", sort: "likes", forSale: false, collection: "" }),
+    [items]
+  );
+  const anyForSale = !!popular?.some((item) => item.token.listing);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 md:py-16 space-y-16">
-      {/* ── Hero ── */}
-      <section className="relative">
-        <div className="grid lg:grid-cols-2 gap-10 lg:gap-16 items-center">
-          <div className="space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold border border-primary/20">
-              <Sparkles size={12} /> XSC-0005 · Powered by Xian
-            </div>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-[1.05] tracking-tight">
-              Discover, collect & trade <span className="gradient-text">on-chain art</span> on Xian.
-            </h1>
-            <p className="text-lg text-base-content/70 max-w-xl">
-              PixelSnek is the home for XSC-0005 NFTs — fully on-chain media, transparent royalties,
-              and zero gas wars. Buy what you love, mint what you make.
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <Link to="/collections" className="btn btn-primary gap-2">
-                <Compass size={16} /> Browse collections
-              </Link>
-              <Link to="/create" className="btn btn-outline gap-2">
-                <Plus size={16} /> Start creating
-              </Link>
-            </div>
+    <>
+      <Hero picks={popular?.slice(0, HERO_PICKS) ?? null} collections={collections} />
+      <div className="shell space-y-20 pt-16 md:space-y-28 md:pt-24">
+        <Section title={anyForSale || !popular ? "For sale now" : "Latest art"} more="Open the market" to="/market">
+          {!popular ? (
+            <TokenGridPlaceholder count={ROW} />
+          ) : popular.length === 0 ? (
+            <EmptyState title="Nothing here yet" description="The first piece could be yours.">
+              <Link to="/create?mode=draw" className="btn btn-primary">Draw something</Link>
+            </EmptyState>
+          ) : (
+            <TokenGrid items={popular.slice(0, popular.length < 2 * ROW ? ROW : 2 * ROW)} />
+          )}
+        </Section>
 
-            <div className="grid grid-cols-3 gap-4 pt-6 max-w-md">
-              <Stat label="Collections" value={collections.length || "—"} />
-              <Stat
-                label="Tokens"
-                value={
-                  collections.reduce((a, c) => a + c.tokenCount, 0) || "—"
-                }
-              />
-              <Stat label="Standard" value="XSC-0005" />
-            </div>
+        <WaysIn />
+
+        <Section title="Collections" more="See all collections" to="/collections">
+          {loadingCollections ? (
+            <CollectionGridPlaceholder />
+          ) : collections.length === 0 ? (
+            <EmptyState title="No collections yet" description="Add one by its contract name to see it here.">
+              <Link to="/create?mode=register" className="btn">Add a collection</Link>
+            </EmptyState>
+          ) : (
+            <CollectionGrid collections={collections.slice(0, 3)} />
+          )}
+        </Section>
+
+        <Section title="Just happened" more="All activity" to="/activity">
+          {!activity ? (
+            <ActivityPlaceholder rows={6} />
+          ) : activity.length === 0 ? (
+            <p className="text-muted">Sales, listings and new pieces will show up here.</p>
+          ) : (
+            <ActivityFeed items={activity} />
+          )}
+        </Section>
+      </div>
+    </>
+  );
+}
+
+function Hero({ picks, collections }: { picks: ScopedToken[] | null; collections: ContractMetadata[] }) {
+  const total = collections.reduce((sum, collection) => sum + collection.tokenCount, 0);
+  return (
+    <section className="border-b border-line bg-base-200">
+      <div className="shell grid items-center gap-x-16 gap-y-10 py-10 md:grid-cols-[1.05fr_1fr] md:py-14">
+        <div className="space-y-6">
+          <h1 className="text-[clamp(2.6rem,6.2vw,5rem)] leading-[0.98] font-extrabold tracking-[-0.035em]">
+            Collect art that lives on the chain
+          </h1>
+          <p className="max-w-lg text-lg text-muted">
+            PixelSnek is the NFT market on Xian. Artwork can be stored whole inside the contract, so
+            there is no link that can break. Buy a piece, or draw one here and mint it.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Link to="/market" className="btn btn-primary min-h-12 px-6">Browse the market</Link>
+            <Link to="/create?mode=draw" className="btn min-h-12 bg-panel px-6">
+              <Pencil size={16} /> Draw a piece
+            </Link>
           </div>
+          {total > 0 && (
+            <p className="text-sm text-muted">
+              {pieces(total)} in {collections.length === 1 ? "1 collection" : `${collections.length} collections`}
+            </p>
+          )}
+        </div>
+        <Spotlight picks={picks} />
+      </div>
+    </section>
+  );
+}
 
-          {/* Hero hover-3d gallery */}
-          <div className="relative">
-            <div className="grid grid-cols-3 gap-4 lg:gap-6">
-              {(heroTokens.length > 0 ? heroTokens : Array(3).fill(null)).map((entry, i) => (
-                <div
-                  key={i}
-                  className={
-                    i === 1
-                      ? "translate-y-8 animate-float [animation-delay:200ms]"
-                      : i === 2
-                        ? "translate-y-2 animate-float [animation-delay:400ms]"
-                        : "animate-float"
-                  }
+/** The featured piece, guarded by the snake. */
+function Spotlight({ picks }: { picks: ScopedToken[] | null }) {
+  const [chosen, setChosen] = useState(0);
+  const item = picks?.[chosen];
+
+  return (
+    <div className="mx-auto w-full max-w-lg min-w-0">
+      <div className="relative aspect-square">
+        <Snek cells={36} length={14} lap={26} track className="absolute inset-0 size-full" />
+        <div className="absolute inset-[5.5%] bg-panel">
+          {item ? (
+            <Link
+              key={chosen}
+              to={tokenPath(item.collection.contract, item.token.metadata.tokenId)}
+              className="rise block size-full"
+            >
+              <TokenMedia token={item.token.metadata} preview />
+            </Link>
+          ) : (
+            <div className={`grid size-full place-items-center ${picks ? "" : "placeholder"}`}>
+              {picks && <Logo size={160} />}
+            </div>
+          )}
+        </div>
+      </div>
+      {item && (
+        <div className="mt-3 flex items-center justify-between gap-4 px-[2%]">
+          <div className="min-w-0">
+            <p className="truncate font-bold">{item.token.metadata.name}</p>
+            <p className="text-[0.9375rem]">
+              {item.token.listing ? (
+                <Price amount={item.token.listing.price} currency={item.token.listing.currencyContract} />
+              ) : (
+                <span className="text-muted">{item.collection.name}</span>
+              )}
+            </p>
+          </div>
+          {picks.length > 1 && (
+            <div className="flex shrink-0 gap-2" role="group" aria-label="Featured pieces">
+              {picks.map((pick, index) => (
+                <button
+                  key={`${pick.collection.contract}:${pick.token.metadata.tokenId}`}
+                  type="button"
+                  aria-label={pick.token.metadata.name}
+                  aria-pressed={index === chosen}
+                  onClick={() => setChosen(index)}
+                  className={`size-11 overflow-hidden border-2 bg-panel transition-[border-color,opacity] ${
+                    index === chosen ? "border-base-content" : "border-transparent opacity-60 hover:opacity-100"
+                  }`}
                 >
-                  {entry ? (
-                    <Hover3DCard
-                      contract={entry.collection.contract}
-                      token={entry.token.metadata}
-                      listing={entry.token.listing}
-                      collectionName={entry.collection.name}
-                      compact
-                    />
-                  ) : (
-                    <HeroPlaceholder seed={i} />
-                  )}
-                </div>
+                  <span className="pointer-events-none block size-full overflow-hidden text-[0]">
+                    <TokenMedia token={pick.token.metadata} preview />
+                  </span>
+                </button>
               ))}
             </div>
-            <div className="pointer-events-none absolute inset-0 -z-10 blur-3xl opacity-60">
-              <div className="absolute -top-12 -left-12 w-48 h-48 rounded-full bg-primary/40" />
-              <div className="absolute top-1/3 right-1/4 w-40 h-40 rounded-full bg-accent/30" />
-              <div className="absolute -bottom-12 right-0 w-56 h-56 rounded-full bg-secondary/30" />
-            </div>
-          </div>
+          )}
         </div>
-      </section>
-
-      {/* ── Featured NFTs ── */}
-      <section className="space-y-6">
-        <SectionHeader
-          title="Hot listings"
-          subtitle="The freshest XSC-0005 tokens currently for sale across known collections."
-          actionLabel="All collections"
-          actionHref="/collections"
-        />
-        {featured == null ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Hover3DCardSkeleton key={i} />
-            ))}
-          </div>
-        ) : featured.length === 0 ? (
-          <EmptyState
-            icon={Tag}
-            title="No listings yet"
-            description="Mint a token in a collection you operate, then list it for sale to be the first."
-          >
-            <Link to="/create" className="btn btn-primary btn-sm gap-2">
-              <Plus size={14} /> Mint a token
-            </Link>
-          </EmptyState>
-        ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6">
-            {featured.slice(0, 8).map(({ token, collection }) => (
-              <Hover3DCard
-                key={`${collection.contract}-${token.metadata.tokenId}`}
-                contract={collection.contract}
-                token={token.metadata}
-                listing={token.listing}
-                collectionName={collection.name}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* ── Featured collections ── */}
-      <section className="space-y-6">
-        <SectionHeader
-          title="Featured collections"
-          subtitle="Curated XSC-0005 collections live on Xian right now."
-          actionLabel="See all"
-          actionHref="/collections"
-        />
-        {loadingCollections ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <CollectionCardSkeleton key={i} />
-            ))}
-          </div>
-        ) : collections.length === 0 ? (
-          <EmptyState
-            icon={Layers}
-            title="No collections registered yet"
-            description="Add an XSC-0005 collection by contract address to start browsing it here."
-          >
-            <Link to="/create" className="btn btn-primary btn-sm gap-2">
-              <Plus size={14} /> Register a collection
-            </Link>
-          </EmptyState>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6">
-            {collections.slice(0, 6).map((c) => (
-              <CollectionCard key={c.contract} collection={c} />
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* ── Activity ── */}
-      <section className="space-y-6">
-        <SectionHeader
-          title="Recent activity"
-          subtitle="Marketplace events across all known collections."
-          actionLabel="View all"
-          actionHref="/activity"
-        />
-        {activity == null ? (
-          <div className="glass rounded-2xl p-6 space-y-2">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="shimmer h-8 rounded" />
-            ))}
-          </div>
-        ) : (
-          <ActivityFeed items={activity} />
-        )}
-      </section>
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string | number }) {
-  const isPlaceholder = value === "—" || value === 0;
-  return (
-    <div className="space-y-1">
-      <div
-        className={`text-2xl font-bold ${isPlaceholder ? "text-base-content/30" : "gradient-text"}`}
-      >
-        {value}
-      </div>
-      <div className="text-xs text-base-content/60 uppercase tracking-wider">{label}</div>
-    </div>
-  );
-}
-
-function HeroPlaceholder({ seed }: { seed: number }) {
-  const hues = [320, 280, 200];
-  const hue = hues[seed % hues.length];
-  return (
-    <div
-      className="aspect-[4/5] rounded-2xl border border-white/8 relative overflow-hidden"
-      style={{
-        background: `linear-gradient(160deg,
-          oklch(0.30 0.15 ${hue}) 0%,
-          oklch(0.16 0.08 ${(hue + 40) % 360}) 60%,
-          oklch(0.13 0.04 290) 100%
-        )`,
-        boxShadow:
-          "inset 0 1px 0 0 rgba(255,255,255,0.10), 0 24px 60px -20px oklch(0.20 0.20 " + hue + " / 0.6)"
-      }}
-    >
-      <div
-        className="absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(80% 60% at 30% 25%, rgba(255,255,255,0.12), transparent 60%)"
-        }}
-      />
-      <div className="absolute bottom-0 left-0 right-0 p-3 flex items-center justify-between">
-        <span className="text-[10px] uppercase tracking-wider text-white/40 font-mono">
-          xsc-0005
-        </span>
-        <span className="block w-1.5 h-1.5 rounded-full bg-white/30" />
-      </div>
-    </div>
-  );
-}
-
-function SectionHeader({
-  title,
-  subtitle,
-  actionLabel,
-  actionHref
-}: {
-  title: string;
-  subtitle?: string;
-  actionLabel?: string;
-  actionHref?: string;
-}) {
-  return (
-    <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
-      <div>
-        <h2 className="text-2xl md:text-3xl font-bold tracking-tight">{title}</h2>
-        {subtitle && <p className="text-sm text-base-content/60 mt-1">{subtitle}</p>}
-      </div>
-      {actionLabel && actionHref && (
-        <Link to={actionHref} className="section-action">
-          {actionLabel} <ArrowRight size={14} />
-        </Link>
       )}
     </div>
+  );
+}
+
+const WAYS = [
+  {
+    title: "Collect",
+    text: "Pick a piece, check its history, and buy it with XIAN from your wallet.",
+    to: "/market",
+    action: "Find a piece"
+  },
+  {
+    title: "Sell",
+    text: "Open a piece you own and set a price. It stays in your wallet until someone buys it.",
+    to: "/profile",
+    action: "See what you own"
+  },
+  {
+    title: "Create",
+    text: "Upload a file or draw pixel art, frame by frame. You can earn a royalty on later sales.",
+    to: "/create",
+    action: "Start creating"
+  },
+  {
+    title: "Run a collection",
+    text: "Bring your own XSC-0005 contract. You decide what gets minted into it.",
+    to: "/create?mode=register",
+    action: "Add a collection"
+  }
+];
+
+function WaysIn() {
+  return (
+    <section aria-label="What you can do here" className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+      {WAYS.map(({ title, text, to, action }) => (
+        <div key={title} className="flex flex-col border-t-2 border-base-content pt-4">
+          <h2 className="text-2xl">{title}</h2>
+          <p className="mt-2 mb-4 text-muted">{text}</p>
+          <Link to={to} className="text-link mt-auto self-start">{action}</Link>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function Section({ title, more, to, children }: {
+  title: string;
+  more: string;
+  to: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section>
+      <div className="mb-7 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+        <h2 className="text-3xl md:text-4xl">{title}</h2>
+        <Link to={to} className="group inline-flex items-center gap-1.5 font-semibold">
+          {more} <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
+        </Link>
+      </div>
+      {children}
+    </section>
   );
 }

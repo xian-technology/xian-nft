@@ -1,740 +1,362 @@
 @import "tailwindcss";
 @plugin "daisyui" {
   themes: false;
+  include: hover3d, rootcolor;
 }
 
-/* ─────────────────────────────────────────────────────────────
-   PixelSnek — Custom daisyUI theme + design tokens
-   ───────────────────────────────────────────────────────────── */
+/* PixelSnek: gallery walls, ink, and one green snake. The art brings the color.
+   One theme covers light and dark; the browser picks a side of light-dark(). */
 @plugin "daisyui/theme" {
   name: "snek";
   default: true;
-  prefersdark: true;
-  color-scheme: "dark";
-  --color-base-100: oklch(0.16 0.03 290);
-  --color-base-200: oklch(0.13 0.03 290);
-  --color-base-300: oklch(0.10 0.03 290);
-  --color-base-content: oklch(0.95 0.02 295);
-  --color-primary: oklch(0.72 0.18 320);
-  --color-primary-content: oklch(0.16 0.03 320);
-  --color-secondary: oklch(0.70 0.18 200);
-  --color-secondary-content: oklch(0.16 0.03 200);
-  --color-accent: oklch(0.78 0.18 80);
-  --color-accent-content: oklch(0.16 0.03 80);
-  --color-neutral: oklch(0.22 0.03 290);
-  --color-neutral-content: oklch(0.92 0.02 290);
-  --color-info: oklch(0.72 0.16 230);
-  --color-info-content: oklch(0.16 0.03 230);
-  --color-success: oklch(0.70 0.18 150);
-  --color-success-content: oklch(0.16 0.03 150);
-  --color-warning: oklch(0.80 0.16 80);
-  --color-warning-content: oklch(0.16 0.03 80);
-  --color-error: oklch(0.66 0.22 25);
-  --color-error-content: oklch(0.16 0.03 25);
-  --radius-selector: 0.5rem;
-  --radius-field: 0.625rem;
-  --radius-box: 1rem;
-  --size-selector: 0.25rem;
-  --size-field: 0.25rem;
-  --border: 1px;
-  --depth: 1;
-  --noise: 0;
+  color-scheme: "light dark";
+  --color-base-100: light-dark(#fbfbfa, #0e100f);
+  --color-base-200: light-dark(#f0f1ee, #191c1a);
+  --color-base-300: light-dark(#dfe1dc, #2b2f2c);
+  --color-base-content: light-dark(#0f1210, #eef1ec);
+  --color-primary: light-dark(#0f1210, #eef1ec);
+  --color-primary-content: light-dark(#fbfbfa, #0e100f);
+  --color-accent: light-dark(#12a650, #3ddc7f);
+  --color-accent-content: light-dark(#ffffff, #06210f);
 }
 
-/* Page-level background — layered radial glows */
-html, body, #root {
-  height: 100%;
-}
-body {
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background: oklch(0.10 0.03 290);
-  background-image:
-    radial-gradient(1100px 700px at 12% -10%, color-mix(in oklch, var(--color-primary) 14%, transparent), transparent 60%),
-    radial-gradient(900px 600px at 92% 8%, color-mix(in oklch, var(--color-secondary) 12%, transparent), transparent 60%),
-    radial-gradient(800px 600px at 50% 110%, color-mix(in oklch, var(--color-accent) 8%, transparent), transparent 60%);
-  background-attachment: fixed;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
+@font-face {
+  font-family: Archivo;
+  src: url("../fonts/Archivo-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
 }
 
-/* ─────────────────────────────────────────────────────────────
-   Custom utilities
-   ───────────────────────────────────────────────────────────── */
-.gradient-text {
-  background: linear-gradient(135deg, var(--color-primary), var(--color-secondary) 50%, var(--color-accent));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+@theme inline {
+  --font-sans: Archivo, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-panel: light-dark(#ffffff, #151816);
+  --color-line: light-dark(rgb(15 18 16 / 0.13), rgb(238 241 236 / 0.15));
+  --color-muted: light-dark(#5d635e, #9ba29c);
+  /* Accent and state colors that stay readable as text on every surface. */
+  --color-snek: light-dark(#0a7437, #4be38a);
+  --color-danger: light-dark(#b3261e, #ff8a78);
+  --color-caution: light-dark(#7d5200, #f0c05a);
+  --ease-snap: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.glass {
-  background: color-mix(in oklch, var(--color-base-200) 70%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid color-mix(in oklch, white 8%, transparent);
-}
-
-.hairline {
-  border: 1px solid color-mix(in oklch, white 6%, transparent);
-}
-
-.glow-primary {
-  box-shadow:
-    0 0 0 1px color-mix(in oklch, var(--color-primary) 35%, transparent),
-    0 20px 60px -20px color-mix(in oklch, var(--color-primary) 40%, transparent);
-}
-
-/* Pixel-art friendly rendering for low-res NFT content */
-.pixelated {
-  image-rendering: pixelated;
-  image-rendering: -moz-crisp-edges;
-  image-rendering: crisp-edges;
-}
-
-/* Hide scrollbars for horizontal scroll rails */
-.no-scrollbar::-webkit-scrollbar { display: none; }
-.no-scrollbar { scrollbar-width: none; }
-
-/* Marquee animation for the activity ticker */
-@keyframes marquee {
-  from { transform: translateX(0); }
-  to   { transform: translateX(-50%); }
-}
-.animate-marquee {
-  animation: marquee 60s linear infinite;
-}
-
-/* Subtle float for hero NFTs */
-@keyframes float-y {
-  0%, 100% { transform: translateY(0); }
-  50%      { transform: translateY(-10px); }
-}
-.animate-float {
-  animation: float-y 6s ease-in-out infinite;
-}
-
-/* Skeleton shimmer */
-@keyframes shimmer {
-  0% { background-position: -400px 0; }
-  100% { background-position: 400px 0; }
-}
-.shimmer {
-  background: linear-gradient(
-    90deg,
-    color-mix(in oklch, var(--color-base-200) 80%, transparent) 25%,
-    color-mix(in oklch, var(--color-base-300) 80%, transparent) 37%,
-    color-mix(in oklch, var(--color-base-200) 80%, transparent) 63%
+/* The signature shape: corners stepped like enlarged pixels. */
+@utility notch {
+  --n: 6px;
+  --far: calc(100% - var(--n));
+  clip-path: polygon(
+    0 var(--n), var(--n) var(--n), var(--n) 0,
+    var(--far) 0, var(--far) var(--n), 100% var(--n),
+    100% var(--far), var(--far) var(--far), var(--far) 100%,
+    var(--n) 100%, var(--n) var(--far), 0 var(--far)
   );
-  background-size: 800px 100%;
-  animation: shimmer 1.5s linear infinite;
 }
 
-/* Hover-3D wrapper — make sure our internal card content stays clickable
-   via the wrapping <a> per daisyUI guidance. */
-.hover-3d figure img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+@layer base {
+  html {
+    scroll-padding-top: 5rem;
+  }
+  body {
+    background: var(--color-base-100);
+    color: var(--color-base-content);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+  h1,
+  h2,
+  h3 {
+    font-weight: 700;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+  h1,
+  h2 {
+    font-stretch: 114%;
+    letter-spacing: -0.02em;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-accent);
+    color: var(--color-accent-content);
+  }
 }
 
-/* ─────────────────────────────────────────────────────────────
-   Form controls — modern, glassy override over daisyUI defaults
-   ───────────────────────────────────────────────────────────── */
-.input,
-.textarea,
-.select,
-.file-input {
-  background-color: color-mix(in oklch, var(--color-base-100) 55%, var(--color-base-200) 45%);
-  border: 1px solid color-mix(in oklch, white 8%, transparent);
-  border-radius: 0.75rem;
-  box-shadow:
-    inset 0 1px 0 0 color-mix(in oklch, white 4%, transparent),
-    0 1px 0 0 color-mix(in oklch, black 30%, transparent);
-  transition:
-    border-color 160ms ease,
-    background-color 160ms ease,
-    box-shadow 160ms ease;
+@layer components {
+  .shell {
+    width: 100%;
+    max-width: 80rem;
+    margin-inline: auto;
+    padding-inline: clamp(1rem, 4vw, 2.5rem);
+  }
+
+  /* ── Buttons ── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1.15rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    background: var(--color-base-200);
+    transition: background-color 0.15s, color 0.15s, scale 0.15s var(--ease-snap);
+    @apply notch;
+    --n: 4px;
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--color-base-300);
+  }
+  .btn:active:not(:disabled) {
+    scale: 0.97;
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  /* clip-path would cut off an outer ring. */
+  .btn:focus-visible {
+    outline-offset: -4px;
+  }
+  .btn-primary {
+    background: var(--color-primary);
+    color: var(--color-primary-content);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--color-primary) 84%, var(--color-accent));
+  }
+  .btn-danger {
+    background: var(--color-danger);
+    color: var(--color-base-100);
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--color-danger) 85%, var(--color-base-content));
+  }
+  .btn-sm {
+    min-height: 2.25rem;
+    padding-inline: 0.8rem;
+    font-size: 0.875rem;
+  }
+  .btn-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    flex: none;
+    transition: background-color 0.15s;
+  }
+  .btn-icon:hover:not(:disabled) {
+    background: var(--color-base-200);
+  }
+  .btn-icon:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .text-link {
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: var(--color-line);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+    transition: text-decoration-color 0.15s;
+  }
+  .text-link:hover {
+    text-decoration-color: var(--color-accent);
+  }
+
+  /* ── Forms ── */
+  .control {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.6rem 0.8rem;
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 2px;
+    transition: border-color 0.15s;
+  }
+  .control:hover {
+    border-color: color-mix(in oklab, var(--color-base-content) 35%, transparent);
+  }
+  .control:focus-visible {
+    outline-offset: -1px;
+  }
+  .control::placeholder {
+    color: var(--color-muted);
+    opacity: 0.75;
+  }
+  select.control {
+    appearance: none;
+    padding-right: 2.25rem;
+    background-image:
+      linear-gradient(var(--color-muted) 0 0), linear-gradient(var(--color-muted) 0 0),
+      linear-gradient(var(--color-muted) 0 0);
+    background-position: right 14px top calc(50% - 2px), right 16px top calc(50% + 0px), right 18px top calc(50% + 2px);
+    background-size: 10px 2px, 6px 2px, 2px 2px;
+    background-repeat: no-repeat;
+  }
+  .slider {
+    width: 100%;
+    accent-color: var(--color-primary);
+  }
+
+  .panel {
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 3px;
+  }
+
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.55rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    background: var(--color-base-200);
+    @apply notch;
+    --n: 2px;
+  }
+  .tag-sale {
+    background: var(--color-base-content);
+    color: var(--color-base-100);
+  }
+
+  .pixelated {
+    image-rendering: pixelated;
+  }
+  /* Transparent pixels show as the usual checkerboard. */
+  .checkerboard {
+    background: repeating-conic-gradient(var(--color-base-300) 0 25%, var(--color-panel) 0 50%) 0 0 / 16px 16px;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  /* ── Dialogs ── */
+  .dialog {
+    width: min(30rem, calc(100vw - 2rem));
+    max-height: min(44rem, calc(100dvh - 2rem));
+    margin: auto;
+    padding: 1.5rem;
+    overflow-y: auto;
+    background: var(--color-panel);
+    color: inherit;
+    opacity: 1;
+    translate: 0 0;
+    transition: opacity 0.2s, translate 0.25s var(--ease-snap);
+    @apply notch;
+    --n: 8px;
+  }
+  .dialog::backdrop {
+    background: rgb(8 10 9 / 0.6);
+    transition: opacity 0.2s;
+  }
+  @starting-style {
+    .dialog[open] {
+      opacity: 0;
+      translate: 0 16px;
+    }
+    .dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
 }
 
-.input:hover:not(:focus):not(:disabled):not([aria-disabled="true"]),
-.textarea:hover:not(:focus):not(:disabled):not([aria-disabled="true"]),
-.select:hover:not(:focus):not(:disabled):not([aria-disabled="true"]),
-.file-input:hover:not(:focus):not(:disabled):not([aria-disabled="true"]) {
-  border-color: color-mix(in oklch, white 14%, transparent);
-  background-color: color-mix(in oklch, var(--color-base-100) 70%, var(--color-base-200) 30%);
+/* ── Motion ── */
+@layer components {
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 12px;
+    }
+  }
+  .rise {
+    animation: rise 0.45s var(--ease-snap) backwards;
+    animation-delay: calc(min(var(--i, 0), 11) * 35ms);
+  }
+
+  /* The snake moves one cell per step, like the game. */
+  @keyframes snek-crawl {
+    from {
+      stroke-dashoffset: calc(var(--at) * 1px);
+    }
+    to {
+      stroke-dashoffset: calc((var(--at) - var(--track)) * 1px);
+    }
+  }
+  .snek-crawl {
+    stroke-dashoffset: calc(var(--at) * 1px);
+    animation: snek-crawl var(--lap) steps(var(--track)) infinite;
+  }
+
+  @keyframes burst {
+    from {
+      opacity: 1;
+      translate: 0 0;
+    }
+    to {
+      opacity: 0;
+      translate: var(--dx) var(--dy);
+    }
+  }
+  .burst > i {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: var(--size);
+    height: var(--size);
+    background: var(--color);
+    opacity: 0;
+    animation: burst 0.9s cubic-bezier(0.1, 0.7, 0.3, 1) var(--wait);
+  }
+
+  @keyframes pop {
+    40% {
+      scale: 1.5;
+    }
+  }
+  .pop {
+    animation: pop 0.35s var(--ease-snap);
+  }
+
+  @keyframes loading {
+    50% {
+      opacity: 0.45;
+    }
+  }
+  .placeholder {
+    background: var(--color-base-200);
+    animation: loading 1.6s ease-in-out infinite;
+  }
+
+  .segment-thumb {
+    transition: translate 0.25s var(--ease-snap);
+  }
 }
 
-.input:focus,
-.input:focus-within,
-.textarea:focus,
-.select:focus,
-.file-input:focus {
-  outline: none !important;
-  outline-offset: 0 !important;
-  border-color: color-mix(in oklch, var(--color-primary) 65%, transparent);
-  background-color: color-mix(in oklch, var(--color-base-100) 80%, var(--color-base-200) 20%);
-  box-shadow:
-    inset 0 1px 0 0 color-mix(in oklch, white 4%, transparent),
-    0 0 0 3px color-mix(in oklch, var(--color-primary) 20%, transparent),
-    0 8px 24px -10px color-mix(in oklch, var(--color-primary) 55%, transparent);
-}
-
-.input::placeholder,
-.textarea::placeholder {
-  color: color-mix(in oklch, var(--color-base-content) 38%, transparent);
-}
-
-.input:disabled,
-.textarea:disabled,
-.select:disabled,
-.file-input:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* Validation tints stay visible through our override */
-.input.input-error,
-.textarea.textarea-error,
-.select.select-error {
-  border-color: color-mix(in oklch, var(--color-error) 60%, transparent);
-}
-.input.input-error:focus,
-.textarea.textarea-error:focus,
-.select.select-error:focus {
-  box-shadow:
-    inset 0 1px 0 0 color-mix(in oklch, white 4%, transparent),
-    0 0 0 3px color-mix(in oklch, var(--color-error) 22%, transparent),
-    0 8px 24px -10px color-mix(in oklch, var(--color-error) 55%, transparent);
-}
-
-/* Range slider — match brand */
-.range::-webkit-slider-thumb {
-  box-shadow: 0 0 0 4px color-mix(in oklch, var(--color-primary) 18%, transparent);
-}
-
-/* Join groups: render as a single unified pill, no doubled borders */
-.join {
-  border-radius: 0.75rem;
-  background-color: color-mix(in oklch, var(--color-base-100) 55%, var(--color-base-200) 45%);
-  border: 1px solid color-mix(in oklch, white 8%, transparent);
-  box-shadow:
-    inset 0 1px 0 0 color-mix(in oklch, white 4%, transparent),
-    0 1px 0 0 color-mix(in oklch, black 30%, transparent);
-  transition:
-    border-color 160ms ease,
-    background-color 160ms ease,
-    box-shadow 160ms ease;
-  overflow: hidden;
-}
-.join:hover {
-  border-color: color-mix(in oklch, white 14%, transparent);
-}
-.join:focus-within {
-  border-color: color-mix(in oklch, var(--color-primary) 65%, transparent);
-  background-color: color-mix(in oklch, var(--color-base-100) 80%, var(--color-base-200) 20%);
-  box-shadow:
-    inset 0 1px 0 0 color-mix(in oklch, white 4%, transparent),
-    0 0 0 3px color-mix(in oklch, var(--color-primary) 20%, transparent),
-    0 8px 24px -10px color-mix(in oklch, var(--color-primary) 55%, transparent);
-}
-.join > .input,
-.join > .select,
-.join > .btn-ghost {
-  background-color: transparent;
-  border: none;
-  box-shadow: none;
-  border-radius: 0;
-}
-.join > .input:focus,
-.join > .input:focus-within,
-.join > .select:focus,
-.join > .btn-ghost:focus {
-  outline: none !important;
-  box-shadow: none;
-  background-color: transparent;
-}
-.join > .input:hover:not(:focus),
-.join > .select:hover:not(:focus) {
-  background-color: transparent;
-}
-/* Solid buttons inside the join should still pop, just match the rounding */
-.join > .btn-primary,
-.join > .btn-secondary,
-.join > .btn-accent,
-.join > .btn-success,
-.join > .btn-error,
-.join > .btn-warning,
-.join > .btn-info,
-.join > .btn-neutral {
-  border-radius: 0;
-}
-.join > :last-child.btn-primary,
-.join > :last-child.btn-secondary,
-.join > :last-child.btn-accent,
-.join > :last-child.btn-success,
-.join > :last-child.btn-error,
-.join > :last-child.btn-warning,
-.join > :last-child.btn-info,
-.join > :last-child.btn-neutral {
-  border-top-right-radius: 0.75rem;
-  border-bottom-right-radius: 0.75rem;
-}
-.join > :first-child.btn-primary,
-.join > :first-child.btn-secondary,
-.join > :first-child.btn-accent,
-.join > :first-child.btn-success,
-.join > :first-child.btn-error,
-.join > :first-child.btn-warning,
-.join > :first-child.btn-info,
-.join > :first-child.btn-neutral {
-  border-top-left-radius: 0.75rem;
-  border-bottom-left-radius: 0.75rem;
-}
-/* Separators between transparent items, but not before/after a solid button */
-.join > .input + .input,
-.join > .input + .select,
-.join > .select + .input,
-.join > .select + .select,
-.join > .btn-ghost + .input,
-.join > .btn-ghost + .select,
-.join > .input + .btn-ghost,
-.join > .select + .btn-ghost {
-  border-left: 1px solid color-mix(in oklch, white 6%, transparent);
-}
-/* The leading icon button inside a search join — softer, blends in */
-.join > .btn-ghost {
-  background: color-mix(in oklch, white 3%, transparent);
-  color: color-mix(in oklch, var(--color-base-content) 60%, transparent);
-}
-
-/* File-input override (we use it indirectly via the upload zone) */
-.file-input {
-  padding: 0;
-}
-
-/* Inputs styled with monospace stay readable */
-.input.font-mono,
-.textarea.font-mono {
-  font-feature-settings: "ss01", "zero";
-  letter-spacing: 0.01em;
-}
-
-/* Form labels: tighter, more deliberate */
-.form-control .label-text {
-  font-size: 0.78rem;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  color: color-mix(in oklch, var(--color-base-content) 72%, transparent);
-  margin-bottom: 0.4rem;
-}
-.form-control .label-text-alt {
-  margin-top: 0.4rem;
-}
-
-/* Modern checkbox + select dropdown arrow */
-.select {
-  background-image:
-    linear-gradient(45deg, transparent 50%, color-mix(in oklch, var(--color-base-content) 60%, transparent) 50%),
-    linear-gradient(135deg, color-mix(in oklch, var(--color-base-content) 60%, transparent) 50%, transparent 50%);
-  background-position:
-    calc(100% - 18px) 50%,
-    calc(100% - 12px) 50%;
-  background-size: 6px 6px, 6px 6px;
-  background-repeat: no-repeat;
-  padding-right: 2.25rem;
-}
-
-/* Tabs (tabs-boxed) — slightly bolder for clarity */
-.tabs.tabs-boxed {
-  background: color-mix(in oklch, var(--color-base-100) 60%, var(--color-base-200) 40%);
-  padding: 0.25rem;
-  border-radius: 0.75rem;
-  border: 1px solid color-mix(in oklch, white 6%, transparent);
-}
-.tabs.tabs-boxed .tab {
-  border-radius: 0.5rem;
-  font-weight: 500;
-}
-.tabs.tabs-boxed .tab.tab-active {
-  background: color-mix(in oklch, var(--color-primary) 18%, transparent);
-  color: var(--color-primary);
-  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-primary) 30%, transparent);
-}
-
-/* ─────────────────────────────────────────────────────────────
-   Buttons — polished, on-brand surfaces with proper depth
-   ───────────────────────────────────────────────────────────── */
-.btn {
-  border-radius: 0.625rem;
-  font-weight: 500;
-  letter-spacing: 0.005em;
-  transition:
-    background-color 160ms ease,
-    border-color 160ms ease,
-    box-shadow 160ms ease,
-    transform 100ms ease,
-    color 160ms ease;
-  border-width: 1px;
-}
-.btn:not(:disabled):active {
-  transform: translateY(1px);
-}
-
-/* Primary — vivid gradient + soft glow */
-.btn-primary {
-  background:
-    linear-gradient(
-      135deg,
-      color-mix(in oklch, var(--color-primary) 100%, transparent) 0%,
-      color-mix(in oklch, var(--color-primary) 78%, var(--color-secondary) 22%) 100%
-    );
-  border-color: color-mix(in oklch, white 18%, transparent);
-  color: var(--color-primary-content);
-  box-shadow:
-    inset 0 1px 0 0 color-mix(in oklch, white 25%, transparent),
-    0 6px 18px -8px color-mix(in oklch, var(--color-primary) 65%, transparent);
-}
-.btn-primary:hover:not(:disabled) {
-  background:
-    linear-gradient(
-      135deg,
-      color-mix(in oklch, var(--color-primary) 95%, white 5%) 0%,
-      color-mix(in oklch, var(--color-primary) 72%, var(--color-secondary) 28%) 100%
-    );
-  box-shadow:
-    inset 0 1px 0 0 color-mix(in oklch, white 30%, transparent),
-    0 10px 24px -8px color-mix(in oklch, var(--color-primary) 70%, transparent);
-}
-
-.btn-secondary {
-  background:
-    linear-gradient(
-      135deg,
-      color-mix(in oklch, var(--color-secondary) 100%, transparent) 0%,
-      color-mix(in oklch, var(--color-secondary) 78%, var(--color-accent) 22%) 100%
-    );
-  border-color: color-mix(in oklch, white 18%, transparent);
-  box-shadow:
-    inset 0 1px 0 0 color-mix(in oklch, white 25%, transparent),
-    0 6px 18px -8px color-mix(in oklch, var(--color-secondary) 65%, transparent);
-}
-
-/* Ghost — quieter, with a clearer hover */
-.btn-ghost {
-  background-color: transparent;
-  border-color: transparent;
-}
-.btn-ghost:hover:not(:disabled) {
-  background-color: color-mix(in oklch, white 6%, transparent);
-  border-color: color-mix(in oklch, white 6%, transparent);
-}
-
-/* Outline — clean hairline with brand-tinted hover */
-.btn-outline {
-  background-color: color-mix(in oklch, var(--color-base-100) 30%, transparent);
-  border-color: color-mix(in oklch, white 14%, transparent);
-  color: var(--color-base-content);
-}
-.btn-outline:hover:not(:disabled) {
-  background-color: color-mix(in oklch, var(--color-primary) 12%, transparent);
-  border-color: color-mix(in oklch, var(--color-primary) 50%, transparent);
-  color: var(--color-base-content);
-}
-
-/* Warning / Error / Success solid variants — match the primary depth */
-.btn-warning,
-.btn-error,
-.btn-success,
-.btn-info {
-  border-color: color-mix(in oklch, white 18%, transparent);
-  box-shadow:
-    inset 0 1px 0 0 color-mix(in oklch, white 25%, transparent),
-    0 6px 18px -8px color-mix(in oklch, currentColor 55%, transparent);
-}
-
-.btn:disabled,
-.btn[disabled] {
-  opacity: 0.5;
-  box-shadow: none !important;
-  filter: saturate(0.6);
-}
-
-/* Focus ring on buttons — keyboard accessibility, tinted to brand */
-.btn:focus-visible {
-  outline: none;
-  box-shadow:
-    inset 0 1px 0 0 color-mix(in oklch, white 25%, transparent),
-    0 0 0 3px color-mix(in oklch, var(--color-primary) 30%, transparent),
-    0 6px 18px -8px color-mix(in oklch, var(--color-primary) 50%, transparent);
-}
-
-/* Icon-only / circle buttons */
-.btn-circle {
-  border-radius: 9999px;
-}
-
-/* ─────────────────────────────────────────────────────────────
-   Cards & surfaces — subtle top highlight, refined hover
-   ───────────────────────────────────────────────────────────── */
-.glass {
-  background:
-    linear-gradient(
-      180deg,
-      color-mix(in oklch, white 4%, transparent) 0%,
-      color-mix(in oklch, white 0%, transparent) 60%
-    ),
-    color-mix(in oklch, var(--color-base-200) 75%, transparent);
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  border: 1px solid color-mix(in oklch, white 8%, transparent);
-  box-shadow:
-    inset 0 1px 0 0 color-mix(in oklch, white 6%, transparent),
-    0 16px 40px -20px color-mix(in oklch, black 50%, transparent);
-}
-
-.card {
-  background:
-    linear-gradient(
-      180deg,
-      color-mix(in oklch, white 4%, transparent) 0%,
-      transparent 60%
-    ),
-    color-mix(in oklch, var(--color-base-200) 100%, transparent);
-  border: 1px solid color-mix(in oklch, white 7%, transparent);
-  box-shadow:
-    inset 0 1px 0 0 color-mix(in oklch, white 5%, transparent),
-    0 14px 36px -18px color-mix(in oklch, black 60%, transparent);
-}
-
-/* Clickable hover-3d cards lift slightly on hover (in addition to tilt) */
-a.hover-3d,
-button.hover-3d {
-  transition: filter 200ms ease;
-}
-a.hover-3d:hover,
-button.hover-3d:hover {
-  filter: brightness(1.08);
-}
-
-/* ─────────────────────────────────────────────────────────────
-   Header — stronger glassmorphic boundary, scroll-aware feel
-   ───────────────────────────────────────────────────────────── */
-header.sticky.glass {
-  background:
-    linear-gradient(
-      180deg,
-      color-mix(in oklch, var(--color-base-200) 85%, transparent) 0%,
-      color-mix(in oklch, var(--color-base-200) 60%, transparent) 100%
-    );
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  border-bottom: 1px solid color-mix(in oklch, white 6%, transparent);
-  box-shadow: 0 8px 24px -16px color-mix(in oklch, black 70%, transparent);
-}
-
-/* ─────────────────────────────────────────────────────────────
-   Section "action" links/buttons (e.g. "All collections →")
-   ───────────────────────────────────────────────────────────── */
-.section-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.375rem 0.75rem;
-  border-radius: 9999px;
-  font-size: 0.825rem;
-  font-weight: 500;
-  color: color-mix(in oklch, var(--color-base-content) 75%, transparent);
-  border: 1px solid color-mix(in oklch, white 6%, transparent);
-  background-color: color-mix(in oklch, var(--color-base-100) 50%, transparent);
-  transition: all 160ms ease;
-}
-.section-action:hover {
-  color: var(--color-primary);
-  border-color: color-mix(in oklch, var(--color-primary) 40%, transparent);
-  background-color: color-mix(in oklch, var(--color-primary) 8%, transparent);
-}
-
-/* ─────────────────────────────────────────────────────────────
-   Empty states — soft halo behind icon
-   ───────────────────────────────────────────────────────────── */
-.empty-icon {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 4rem;
-  height: 4rem;
-  border-radius: 1rem;
-  background-color: color-mix(in oklch, white 4%, transparent);
-  color: color-mix(in oklch, var(--color-base-content) 50%, transparent);
-}
-.empty-icon::before {
-  content: "";
-  position: absolute;
-  inset: -8px;
-  border-radius: 1.25rem;
-  background: radial-gradient(
-    closest-side,
-    color-mix(in oklch, var(--color-primary) 18%, transparent),
-    transparent 70%
-  );
-  z-index: -1;
-}
-
-/* ─────────────────────────────────────────────────────────────
-   Badges — slightly refined for nicer typographic rhythm
-   ───────────────────────────────────────────────────────────── */
-.badge {
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  padding-inline: 0.5rem;
-  border: 1px solid color-mix(in oklch, currentColor 25%, transparent);
-}
-.badge.badge-ghost {
-  background-color: color-mix(in oklch, white 5%, transparent);
-  border-color: color-mix(in oklch, white 6%, transparent);
-  color: color-mix(in oklch, var(--color-base-content) 75%, transparent);
-}
-.badge.badge-primary {
-  background-color: color-mix(in oklch, var(--color-primary) 18%, transparent);
-  border-color: color-mix(in oklch, var(--color-primary) 35%, transparent);
-  color: var(--color-primary);
-}
-.badge.badge-warning {
-  background-color: color-mix(in oklch, var(--color-warning) 18%, transparent);
-  border-color: color-mix(in oklch, var(--color-warning) 35%, transparent);
-  color: var(--color-warning);
-}
-.badge.badge-success {
-  background-color: color-mix(in oklch, var(--color-success) 18%, transparent);
-  border-color: color-mix(in oklch, var(--color-success) 35%, transparent);
-  color: var(--color-success);
-}
-.badge.badge-error {
-  background-color: color-mix(in oklch, var(--color-error) 18%, transparent);
-  border-color: color-mix(in oklch, var(--color-error) 35%, transparent);
-  color: var(--color-error);
-}
-
-/* ─────────────────────────────────────────────────────────────
-   Modals — proper depth, blurred backdrop, soft entrance
-   ───────────────────────────────────────────────────────────── */
-.modal {
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-}
-.modal-box {
-  background:
-    linear-gradient(
-      180deg,
-      color-mix(in oklch, white 5%, transparent) 0%,
-      transparent 50%
-    ),
-    color-mix(in oklch, var(--color-base-200) 96%, transparent);
-  border: 1px solid color-mix(in oklch, white 10%, transparent);
-  box-shadow:
-    inset 0 1px 0 0 color-mix(in oklch, white 8%, transparent),
-    0 30px 80px -20px color-mix(in oklch, black 70%, transparent),
-    0 0 0 1px color-mix(in oklch, var(--color-primary) 8%, transparent);
-  border-radius: 1.25rem;
-}
-.modal-backdrop {
-  background-color: color-mix(in oklch, black 55%, transparent);
-}
-
-/* ─────────────────────────────────────────────────────────────
-   Tables (Activity feed) — quieter rules, better hover
-   ───────────────────────────────────────────────────────────── */
-.table thead th {
-  color: color-mix(in oklch, var(--color-base-content) 55%, transparent);
-  font-size: 0.7rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  border-bottom: 1px solid color-mix(in oklch, white 6%, transparent);
-}
-.table tbody tr {
-  transition: background-color 120ms ease;
-}
-.table tbody tr:hover {
-  background-color: color-mix(in oklch, white 3%, transparent) !important;
-}
-.table tbody tr + tr {
-  border-top: 1px solid color-mix(in oklch, white 4%, transparent);
-}
-
-/* ─────────────────────────────────────────────────────────────
-   Alert (used by Toasts) — softer surfaces matching the theme
-   ───────────────────────────────────────────────────────────── */
-.alert {
-  border-radius: 0.875rem;
-  border-width: 1px;
-  box-shadow:
-    inset 0 1px 0 0 color-mix(in oklch, white 8%, transparent),
-    0 14px 32px -16px color-mix(in oklch, black 60%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-.alert.alert-success {
-  background-color: color-mix(in oklch, var(--color-success) 20%, var(--color-base-200) 80%);
-  border-color: color-mix(in oklch, var(--color-success) 35%, transparent);
-  color: var(--color-base-content);
-}
-.alert.alert-error {
-  background-color: color-mix(in oklch, var(--color-error) 18%, var(--color-base-200) 82%);
-  border-color: color-mix(in oklch, var(--color-error) 35%, transparent);
-  color: var(--color-base-content);
-}
-.alert.alert-warning {
-  background-color: color-mix(in oklch, var(--color-warning) 18%, var(--color-base-200) 82%);
-  border-color: color-mix(in oklch, var(--color-warning) 35%, transparent);
-  color: var(--color-base-content);
-}
-.alert.alert-info {
-  background-color: color-mix(in oklch, var(--color-info) 18%, var(--color-base-200) 82%);
-  border-color: color-mix(in oklch, var(--color-info) 35%, transparent);
-  color: var(--color-base-content);
-}
-
-/* ─────────────────────────────────────────────────────────────
-   Misc polish
-   ───────────────────────────────────────────────────────────── */
-/* Pretty selection */
-::selection {
-  background: color-mix(in oklch, var(--color-primary) 35%, transparent);
-  color: var(--color-base-content);
-}
-
-/* Subtle scrollbars on overflow areas */
-.no-scrollbar::-webkit-scrollbar { display: none; }
-.no-scrollbar { scrollbar-width: none; }
-*::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-*::-webkit-scrollbar-track {
-  background: transparent;
-}
-*::-webkit-scrollbar-thumb {
-  background: color-mix(in oklch, white 8%, transparent);
-  border-radius: 5px;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-*::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in oklch, white 14%, transparent);
-  background-clip: padding-box;
-  border: 2px solid transparent;
-}
-
-/* "Pill chip" utility */
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.375rem 0.75rem;
-  border-radius: 9999px;
-  font-size: 0.75rem;
-  font-weight: 500;
-  background-color: color-mix(in oklch, white 5%, transparent);
-  border: 1px solid color-mix(in oklch, white 7%, transparent);
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .hover-3d > * {
+    transform: none !important;
+    scale: 1 !important;
+  }
 }
