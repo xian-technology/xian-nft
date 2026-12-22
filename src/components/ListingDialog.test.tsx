@@ -1,0 +1,27 @@
+import { renderToString } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import type { ListingInfo, TokenMetadata } from "../lib/nft";
+import { ListingDialog } from "./ListingDialog";
+
+vi.mock("../hooks/useToasts", () => ({ useToasts: () => ({ push: vi.fn() }) }));
+
+const TOKEN = { contract: "con_art", tokenId: "one", name: "One", royaltyBps: 250 } as TokenMetadata;
+
+function open(listing: ListingInfo | null): string {
+  return renderToString(<ListingDialog token={TOKEN} listing={listing} onClose={vi.fn()} onListed={vi.fn()} />);
+}
+
+describe("listing dialog", () => {
+  it("cannot be sent without a price, and names the royalty", () => {
+    const dialog = open(null);
+    expect(dialog).toContain("Sell One");
+    expect(dialog).toContain("2.5% of the price");
+    expect(dialog).toMatch(/<button type="submit"[^>]*disabled/);
+  });
+  it("starts a price change from the exact current terms", () => {
+    const dialog = open({ seller: "a", currencyContract: "currency", price: "42.500000000000000001", reservedFor: "friend" });
+    expect(dialog).toContain('value="42.500000000000000001"');
+    expect(dialog).toContain('value="friend"');
+    expect(dialog).not.toMatch(/<button type="submit"[^>]*disabled/);
+  });
+});

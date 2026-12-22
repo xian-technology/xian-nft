@@ -81,9 +81,9 @@ export function fillArea(drawing: Drawing, frame: number, start: number, color: 
   return paint(drawing, frame, [...area], color);
 }
 
-/** Adds a copy of a frame right after it, since animation changes little at a time. */
+/** Doubles a frame, since animation changes little at a time. */
 export function addFrame(drawing: Drawing, frame: number): Drawing {
-  return { ...drawing, frames: drawing.frames.toSpliced(frame + 1, 0, drawing.frames[frame]) };
+  return { ...drawing, frames: drawing.frames.toSpliced(frame, 0, drawing.frames[frame]) };
 }
 
 export function removeFrame(drawing: Drawing, frame: number): Drawing {
@@ -124,7 +124,7 @@ export function cellsBetween(from: number, to: number, width: number): number[] 
   const [dx, dy] = [(to % width) - x0, Math.floor(to / width) - y0];
   const steps = Math.max(Math.abs(dx), Math.abs(dy));
   return Array.from({ length: steps + 1 }, (_, step) => {
-    const progress = steps === 0 ? 0 : step / steps;
+    const progress = step / (steps || 1);
     // Half-way points round towards the start in both directions.
     const x = x0 + Math.sign(dx) * Math.ceil(Math.abs(dx) * progress - 0.5);
     const y = y0 + Math.sign(dy) * Math.ceil(Math.abs(dy) * progress - 0.5);

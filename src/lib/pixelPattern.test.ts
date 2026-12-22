@@ -12,4 +12,26 @@ describe("pixelPattern", () => {
     expect(filled.size).toBeGreaterThan(0);
     for (const { x, y } of cells) expect(filled.has(`${size - 1 - x},${y}`)).toBe(true);
   });
+  it("never changes, because people recognize an account by it", () => {
+    const { size, background, color, cells } = pixelPattern("con_art");
+    const rows = Array.from({ length: size }, (_, y) =>
+      Array.from({ length: size }, (_, x) => (cells.some((cell) => cell.x === x && cell.y === y) ? "#" : ".")).join("")
+    );
+    expect({ rows, background, color }).toMatchInlineSnapshot(`
+      {
+        "background": "hsl(57 45% 82%)",
+        "color": "hsl(81 48% 38%)",
+        "rows": [
+          "##....##",
+          ".#.##.#.",
+          "#.#..#.#",
+          ".#....#.",
+          ".######.",
+          ".#....#.",
+          ".#.##.#.",
+          "##....##",
+        ],
+      }
+    `);
+  });
 });

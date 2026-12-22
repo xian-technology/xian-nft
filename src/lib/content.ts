@@ -82,7 +82,7 @@ export function resolveMedia(input: MediaInput): ResolvedMedia {
   const kind = kindFromMime(mime);
 
   // PixelGrid is rendered by a dedicated component; we just pass the raw
-  // palette-index string through as `text` so NFTMedia can dispatch.
+  // palette-index string through as `text` so TokenMedia can dispatch.
   if (kind === "pixelgrid") {
     return { kind, url: null, text: content, mimeType: mime };
   }

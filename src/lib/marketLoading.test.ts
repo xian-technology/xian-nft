@@ -64,6 +64,11 @@ describe("loadShowcase", () => {
   it("shows listings when there are any", async () => {
     expect(await loadShowcase(collections, 8)).toEqual(await loadMarket(collections, 8));
   });
+  it("prefers even a single listing over tokens nobody sells", async () => {
+    chain.listings = { "b-1": "7" };
+    const items = await loadShowcase(collections, 8);
+    expect(items.map((i) => i.token.metadata.tokenId)).toEqual(["b-1"]);
+  });
   it("shows a few tokens of each collection when nothing is for sale", async () => {
     chain.listings = {};
     const items = await loadShowcase(collections, 1);

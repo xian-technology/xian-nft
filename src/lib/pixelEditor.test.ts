@@ -47,8 +47,8 @@ describe("fillArea", () => {
   it("changes nothing when the area already has the color", () => {
     expect(fillArea(wall, 0, 0, 0)).toEqual(wall);
   });
-  it("fills a whole blank frame", () => {
-    expect(rows(fillArea(newDrawing(2, 3, COLORS), 0, 5, 1))).toEqual(["11", "11", "11"]);
+  it.each([0, 4, 8])("fills a whole blank frame from cell %d", (start) => {
+    expect(rows(fillArea(newDrawing(3, 3, COLORS), 0, start, 1))).toEqual(["111", "111", "111"]);
   });
 });
 

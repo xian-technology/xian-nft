@@ -20,16 +20,6 @@ export function isSameAddress(a: unknown, b: unknown): boolean {
   return left.length > 0 && left === right;
 }
 
-export function formatAmount(value: unknown, decimals = 4): string {
-  const n = toNumber(value);
-  if (n === 0) return "0";
-  const abs = Math.abs(n);
-  if (abs >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
-  if (abs >= 1_000) return `${(n / 1_000).toFixed(2)}k`;
-  if (abs >= 1) return n.toFixed(decimals).replace(/\.?0+$/, "");
-  return n.toFixed(Math.min(8, decimals + 2)).replace(/\.?0+$/, "");
-}
-
 export function timeAgo(dateLike: string | number | Date | null | undefined): string {
   if (dateLike == null) return "—";
   const date = dateLike instanceof Date ? dateLike : new Date(dateLike);
@@ -44,8 +34,6 @@ export function timeAgo(dateLike: string | number | Date | null | undefined): st
   if (hours < 24) return `${hours}h ago`;
   const days = Math.floor(hours / 24);
   if (days < 30) return `${days}d ago`;
-  const months = Math.floor(days / 30);
-  if (months < 12) return `${months}mo ago`;
-  const years = Math.floor(days / 365);
-  return `${years}y ago`;
+  if (days < 365) return `${Math.floor(days / 30)}mo ago`;
+  return `${Math.floor(days / 365)}y ago`;
 }

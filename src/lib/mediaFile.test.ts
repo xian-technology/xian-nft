@@ -13,7 +13,7 @@ describe("readMediaFile", () => {
       .toEqual({ mimeType: "image/png", encoding: "base64", content: "AP8Q" });
   });
   it.each([
-    ["a.SVG", "image/svg+xml"], ["a.json", "application/json"], ["a.txt", "text/plain"], ["a.bin", "application/octet-stream"]
+    ["a.SVG", "image/svg+xml"], ["my.first.art.svg", "image/svg+xml"], ["a.json", "application/json"], ["a.txt", "text/plain"], ["a.bin", "application/octet-stream"]
   ])("uses the name of %s when the browser does not know the type", async (name, mimeType) => {
     expect((await readMediaFile(new File(["x"], name))).mimeType).toBe(mimeType);
   });

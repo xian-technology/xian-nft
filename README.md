@@ -8,9 +8,9 @@ their only editable source under [contracts](contracts/). Xian Hub imports the
 interface checks or install both contracts for the reference marketplace.
 
 The marketplace is built with Vite + React 19 + TypeScript + Tailwind v4 +
-[daisyUI](https://daisyui.com/) v5. NFTs are displayed using daisyUI's
-[`hover-3d`](https://daisyui.com/components/hover-3d/) component for a tactile,
-premium feel as users move their mouse over each card.
+[daisyUI](https://daisyui.com/) v5. It follows the light or dark setting of the
+system, works on phones, and keeps its animations off for people who ask their
+system for less motion.
 
 ## Product Shape
 
@@ -44,34 +44,35 @@ uv run --group deploy python scripts/bootstrap_nft.py
 
 ## Features
 
-- **Explore** — a curated home page with hot listings, featured collections, and live marketplace activity.
-- **Collections** — browse every registered XSC-0005 collection with search.
-- **Collection detail** — banner, on-chain metadata, NFT grid with filters/sort/search.
-- **Token detail** — large hover-3d card, on-chain content inspector, full action surface:
-  - Buy (approve + buy in a single flow)
-  - List for sale (native `currency` payment, optional reservation)
-  - Cancel listing, transfer, burn, like, prove ownership
-- **Create** — mint into any collection you operate; upload SVG/PNG/JPEG/GIF/JSON/text;
-  set royalty (bps) and royalty receiver (both fixed at mint and reserved
-  from later `set_token_field` edits).
-- **Pixel-grid mint** — first-class support for the XSC-0005 PixelGrid extension:
-  build a palette (≤ 64 colors, locked-on-create), paint cells in an in-browser
-  editor, optionally chain multiple frames into an animation, and submit via
-  `mint_pixel_grid`. Pixel-grid tokens then render natively via a `<canvas>` that
-  decodes the on-chain `palette-index-64` data against the on-chain palette.
-- **Register** — add any XSC-0005 collection by contract address (verified on-chain
-  through `con_xsc005.is_XSC005`).
-- **Profile** — owned, listed, and created tabs for any address.
+- **Home** — art for sale, the ways to take part, collections, and the latest activity.
+- **Market** — every piece the visitor can buy, across collections, with search,
+  a collection filter and sorting. The filters are part of the address, so a view
+  can be shared. Reserved pieces show up only for their buyer.
+- **Collections** — browse every known XSC-0005 collection, or open one to see its
+  pieces and details.
+- **Token page** — artwork, price, history and an integrity check, plus the
+  actions that fit the visitor:
+  - Visitors buy (payment approval and purchase in one dialog) and like.
+  - Owners list for sale (native `currency`, optionally for one buyer), change
+    the price in one transaction, cancel, transfer, burn, attach an ownership
+    proof (`prove_ownership`), and give or take back access (`approve`/`revoke`
+    and `set_approval_for_all`).
+- **Create** — draw or upload first; a wallet is needed only to mint. Minting works
+  in any collection you operate. The royalty and its receiver are fixed at mint and
+  reserved from later `set_token_field` edits.
+  - **Draw** uses the XSC-0005 PixelGrid extension: a pixel editor for mouse,
+    touch and keyboard with fill, undo, a palette of up to 64 colors and
+    animation frames. The palette is created and locked together with the piece,
+    or an existing one is reused by its ID.
+  - **Upload** takes images, video, sound, text and JSON.
+  - **Add a collection** checks any contract through `con_xsc005.is_XSC005`.
+- **Profile** — owned, listed, and created pieces of any address.
 - **Activity** — global event feed (mint / sale / list / transfer / like / burn).
-- **Operator tools** — collection operators can edit collection metadata and hand
-  off the operator role from the collection page.
-- **Approvals UI** — per-token `approve`/`revoke` and collection-wide
-  `set_approval_for_all` from the token detail page.
+- **Operator tools** — collection operators edit the metadata and hand over the
+  operator role from the collection page.
 - NFT owners, royalty receivers, and collection operators must use lowercase
   without surrounding whitespace for 64-character hexadecimal account keys. Named contract
   destinations retain their exact spelling.
-- **Prove ownership** — owners can sign / attach a proof string from the token
-  detail page (XSC-0005 `prove_ownership`).
 - Indexer-down banner when the configured node doesn't expose the indexer
   endpoints PixelSnek depends on.
 - To resume an interrupted chunked mint, select the same collection, enter the
@@ -80,7 +81,7 @@ uv run --group deploy python scripts/bootstrap_nft.py
 - Listing prices retain their full on-chain precision in the marketplace and
   purchase confirmation.
 - Auto-discovery of new XSC-0005 collections via the indexer's recent-events stream.
-- Generative fallback SVGs for NFTs with no inline media.
+- Pixel patterns, unique to each address and token, for accounts and NFTs without media.
 
 ## Stack
 
@@ -141,9 +142,10 @@ uv run --group deploy python scripts/bootstrap_nft.py
   marketplace contract.
 - `scripts/` — `bootstrap_nft.py` post-genesis bootstrap, `mock-rpc.mjs` mock
   RPC for UI development, `verify-localnet.py` local VM contract verification.
-- `src/components/` — reusable UI: Hover3DCard, NFTMedia, dialogs, Header, …
-- `src/routes/` — one file per page (Home, Collections, CollectionDetail, …).
-- `src/hooks/` — useWallet, useToasts, useCollection(s), useToken.
+- `src/components/` — reusable UI: artwork, cards, dialogs, header, …;
+  `create/` holds the drawing and upload forms.
+- `src/routes/` — one file per page (Home, Market, Collections, …).
+- `src/hooks/` — wallet, toasts, transactions, and loading of page data.
 - `src/lib/` — service layer: RPC client (`xian.ts`), injected wallet wrapper
   (`wallet.ts`), full XSC-0005 surface (`nft.ts`), token discovery, collection
   registry, activity feed, media rendering, indexer helpers, formatting,
@@ -152,9 +154,8 @@ uv run --group deploy python scripts/bootstrap_nft.py
 
 ## How NFTs Are Rendered
 
-`Hover3DCard` wraps the daisyUI `hover-3d` component with the **8 empty `<div>` zones**
-required by the library to detect mouse position and apply tilt. Each card holds a
-`NFTMedia` that resolves the on-chain content into the right preview:
+`TokenMedia` resolves the on-chain content into the right preview. Still images on
+the token page tilt with the mouse through daisyUI's `hover-3d` (`TiltFrame`):
 
 | MIME + encoding              | Renderer                                  |
 | ---------------------------- | ----------------------------------------- |
@@ -166,7 +167,7 @@ required by the library to detect mouse position and apply tilt. Each card holds
 | `application/json` + utf8    | Pretty-printed `<pre>` panel              |
 | `text/*` + utf8              | Raw `<pre>`                               |
 | No content + `uri`           | Falls back to the external URI            |
-| No usable media              | Generative gradient SVG keyed on token id |
+| No usable media              | Pixel pattern made from the token ID       |
 
 ## XSC-0005 Contract Surface Used
 
@@ -187,7 +188,7 @@ PixelSnek talks to any XSC-0005 collection via:
 - The default RPC is `http://127.0.0.1:26657`. Override via `localStorage`:
   `localStorage.setItem("pixelsnek.rpc", "http://your-node:26657")`.
 - Known seed collections live in `src/lib/constants.ts` (`KNOWN_COLLECTIONS`). Add more
-  there or via the in-app "Register a collection" flow.
+  there or in the app under Create → Add a collection.
 
 For a browser preview on another device, set `XIAN_NFT_PREVIEW_RPC_URL` to an
 RPC endpoint the Vite server can reach. The app sends read requests through its
@@ -200,6 +201,14 @@ npm run dev
 
 For a built preview, set the variable for both `npm run build` and
 `npm run preview`. Connect a browser wallet on the same chain for signed actions.
+
+To work on the interface without a node, start the mock network and point the
+app at it. It has sample art and activity, and does not store transactions.
+
+```bash
+npm run mock:rpc   # http://127.0.0.1:8787, then in the browser console:
+                   # localStorage.setItem("pixelsnek.rpc", "http://127.0.0.1:8787")
+```
 
 ## Deploying A New Collection
 
