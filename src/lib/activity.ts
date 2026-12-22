@@ -7,6 +7,7 @@ import { listEvents, type IndexedEvent } from "./rpc";
 import { discoverCollections, listAllKnownContracts } from "./collections";
 import { toDecimalString } from "./decimal";
 import { toNumber } from "./format";
+import { INDEXER_EVENT_PAGE_SIZE } from "./constants";
 
 export type ActivityKind = "mint" | "transfer" | "burn" | "list" | "sale" | "like";
 
@@ -78,28 +79,30 @@ function normalize(evt: IndexedEvent, idx: number): ActivityItem | null {
 
 const EVENT_NAMES = ["Transfer", "TokenListed", "TokenSale", "TokenLiked"] as const;
 
+async function loadContractActivity(contract: string, limit: number): Promise<ActivityItem[]> {
+  const perEvent = await Promise.all(
+    EVENT_NAMES.map(async (event) => (await listEvents(contract, event, limit)).map(normalize))
+  );
+  return perEvent.flat().filter((item) => item != null);
+}
+
+function newestFirst(items: ActivityItem[]): ActivityItem[] {
+  return items.sort((a, b) => (b.blockHeight ?? 0) - (a.blockHeight ?? 0));
+}
+
 export async function loadActivity(limit = 100): Promise<ActivityItem[]> {
   await discoverCollections().catch(() => []);
-  const contracts = listAllKnownContracts();
-  const all: ActivityItem[] = [];
-
-  await Promise.all(
-    contracts.flatMap((contract) =>
-      EVENT_NAMES.map(async (event) => {
-        try {
-          const events = await listEvents(contract, event, limit);
-          events.forEach((evt, idx) => {
-            const norm = normalize(evt, idx);
-            if (norm) all.push(norm);
-          });
-        } catch {
-          /* indexer may not have this event yet */
-        }
-      })
-    )
+  const perContract = await Promise.all(
+    listAllKnownContracts().map((contract) => loadContractActivity(contract, limit))
   );
+  return newestFirst(perContract.flat()).slice(0, limit);
+}
 
-  // Sort by block height (or array order) — most recent first.
-  all.sort((a, b) => (b.blockHeight ?? 0) - (a.blockHeight ?? 0));
-  return all.slice(0, limit);
+/** One token's events, from the newest events of its collection. */
+export async function loadTokenHistory(
+  contract: string,
+  tokenId: string
+): Promise<ActivityItem[]> {
+  const items = await loadContractActivity(contract, INDEXER_EVENT_PAGE_SIZE);
+  return newestFirst(items.filter((item) => item.tokenId === tokenId));
 }

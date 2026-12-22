@@ -3,16 +3,11 @@ import {
   listTokenIdsTouchingAccount,
   listLiveTokenIds,
   loadTokensByIds,
-  type TokenWithListing
+  type ScopedToken
 } from "../lib/tokens";
 import type { ContractMetadata } from "../lib/nft";
 import { subscribeRpcEpoch } from "../lib/xian";
 import { isSameAddress } from "../lib/format";
-
-export interface ScopedToken {
-  token: TokenWithListing;
-  collection: ContractMetadata;
-}
 
 export interface UseProfileResult {
   tokens: ScopedToken[] | null;

@@ -9,13 +9,26 @@
  */
 
 import { listEventsPaged, listEvents } from "./rpc";
-import { ownerOf, getTokenMetadata, getListingInfo, type TokenMetadata, type ListingInfo } from "./nft";
+import {
+  getListingInfo,
+  getTokenMetadata,
+  ownerOf,
+  type ContractMetadata,
+  type ListingInfo,
+  type TokenMetadata
+} from "./nft";
 import { INDEXER_EVENT_MAX_ITEMS } from "./constants";
 import { isSameAddress } from "./format";
 
 export interface TokenWithListing {
   metadata: TokenMetadata;
   listing: ListingInfo | null;
+}
+
+/** A token together with the collection it belongs to. */
+export interface ScopedToken {
+  token: TokenWithListing;
+  collection: ContractMetadata;
 }
 
 /**
@@ -113,8 +126,7 @@ export async function listTokenIdsTouchingAccount(
 
 /**
  * Recently-listed tokens across a collection, sorted by block height.
- * Used by the Home page "hot listings" feed. Falls back to empty if
- * the indexer is offline.
+ * Falls back to empty if the indexer is offline.
  */
 export async function listRecentListings(
   contract: string,
@@ -139,4 +151,25 @@ export async function listRecentListings(
   } catch {
     return [];
   }
+}
+
+/**
+ * Tokens of a collection that are for sale now. A listing event only says a
+ * token was listed once, so the cheap listing read decides which tokens are
+ * worth a full metadata load.
+ */
+export async function loadListedTokens(
+  contract: string,
+  limit: number
+): Promise<TokenWithListing[]> {
+  const ids = await listRecentListings(contract, limit);
+  const tokens = await Promise.all(
+    ids.map(async (tokenId) => {
+      const listing = await getListingInfo(contract, tokenId).catch(() => null);
+      if (!listing) return null;
+      const metadata = await getTokenMetadata(contract, tokenId).catch(() => null);
+      return metadata && { metadata, listing };
+    })
+  );
+  return tokens.filter((token) => token != null);
 }

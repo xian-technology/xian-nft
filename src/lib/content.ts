@@ -18,6 +18,7 @@
 
 import { safeMediaUrl } from "./urls";
 import { PIXELGRID_MIME } from "./constants";
+import { pixelPatternSvg } from "./pixelPattern";
 
 export type MediaKind = "image" | "video" | "audio" | "text" | "json" | "pixelgrid" | "unknown";
 
@@ -115,57 +116,7 @@ export function resolveMedia(input: MediaInput): ResolvedMedia {
   };
 }
 
-/**
- * Build a deterministic generative SVG fallback for tokens with no preview.
- * Uses the tokenId + collection name as a hash seed.
- */
-export function generativeFallbackSvg(seed: string, label: string): string {
-  let h = 2166136261;
-  for (let i = 0; i < seed.length; i++) {
-    h = (h ^ seed.charCodeAt(i)) >>> 0;
-    h = Math.imul(h, 16777619);
-  }
-  const rand = () => {
-    h = (h * 1664525 + 1013904223) >>> 0;
-    return h / 0xffffffff;
-  };
-  const hueA = Math.floor(rand() * 360);
-  const hueB = (hueA + 60 + Math.floor(rand() * 180)) % 360;
-  const blobs = Array.from({ length: 6 }, () => ({
-    cx: Math.floor(rand() * 200),
-    cy: Math.floor(rand() * 200),
-    r: 30 + Math.floor(rand() * 80),
-    o: 0.3 + rand() * 0.4
-  }));
-  const blobsSvg = blobs
-    .map(
-      (b) =>
-        `<circle cx="${b.cx}" cy="${b.cy}" r="${b.r}" fill="hsl(${(hueA + Math.floor(rand() * 60)) % 360} 80% 60%)" opacity="${b.o.toFixed(2)}"/>`
-    )
-    .join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-    <defs>
-      <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="hsl(${hueA} 70% 12%)"/>
-        <stop offset="1" stop-color="hsl(${hueB} 70% 18%)"/>
-      </linearGradient>
-      <filter id="b"><feGaussianBlur stdDeviation="20"/></filter>
-    </defs>
-    <rect width="200" height="200" fill="url(#bg)"/>
-    <g filter="url(#b)">${blobsSvg}</g>
-    <text x="50%" y="92%" text-anchor="middle" fill="hsl(${hueA} 30% 92%)" font-family="ui-monospace, monospace" font-size="10" opacity="0.7">${escapeXml(label)}</text>
-  </svg>`;
-}
-
-function escapeXml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
-}
-
-export function fallbackDataUrl(seed: string, label: string): string {
-  return `data:image/svg+xml;utf8,${encodeURIComponent(generativeFallbackSvg(seed, label))}`;
+/** A generated picture for tokens and collections without usable artwork. */
+export function fallbackDataUrl(seed: string): string {
+  return `data:image/svg+xml;utf8,${encodeURIComponent(pixelPatternSvg(seed))}`;
 }

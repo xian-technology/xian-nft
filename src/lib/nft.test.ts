@@ -236,6 +236,21 @@ describe("NFT transaction helpers", () => {
     });
   });
 
+  it("approveAndBuy reports each step before its wallet request", async () => {
+    const log: string[] = [];
+    for (const call of ["approve", "buy"]) {
+      sendCall.mockImplementationOnce(async () => {
+        log.push(call);
+        return { submitted: true, admission: "accepted", finalized: true, receipt: { success: true } };
+      });
+    }
+    await approveAndBuy(
+      { contract: "con_art", tokenId: "7", currencyContract: "currency", price: "1" },
+      (step) => log.push(`step:${step}`)
+    );
+    expect(log).toEqual(["step:approve", "approve", "step:buy", "buy"]);
+  });
+
   it("approveAndBuy passes the exact decimal string to the currency approve", async () => {
     await approveAndBuy({
       contract: "con_art",

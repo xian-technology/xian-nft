@@ -643,18 +643,25 @@ export async function proveOwnership(contract: string, tokenId: string, proof: s
   });
 }
 
-/** Convenience: approve + buy in sequence. Price is a decimal string. */
+export type BuyStep = "approve" | "buy";
+
+/**
+ * Approve the payment, then buy: two wallet requests. Price is a decimal
+ * string. `onStep` runs before each request.
+ */
 export async function approveAndBuy(args: {
   contract: string;
   tokenId: string;
   currencyContract: string;
   price: string;
-}) {
+}, onStep?: (step: BuyStep) => void) {
+  onStep?.("approve");
   await approveCurrency({
     currencyContract: args.currencyContract,
     spender: args.contract,
     amount: args.price
   });
+  onStep?.("buy");
   return buy(args.contract, args.tokenId);
 }
 
