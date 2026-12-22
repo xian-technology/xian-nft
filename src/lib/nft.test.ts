@@ -410,6 +410,18 @@ describe("NFT read helpers", () => {
     expect(palette).toBeNull();
   });
 
+  it.each([[0, false], [64, true], [65, false]])("reads a palette and content of %i parts: %s", async (count, read) => {
+    getClient.mockReturnValue({
+      getState: vi.fn(async (_c: string, variable: string, keys: string[]) =>
+        variable === "owners" ? "alice" : ["chunk_count", "size"].includes(keys[1]) ? count : null)
+    });
+    getStateString.mockImplementation(async (_c: string, variable: string) =>
+      variable === "content_chunks" ? "x" : null);
+
+    expect((await getTokenMetadata("con_art", "1"))?.content).toBe(read ? "x".repeat(count) : "");
+    expect((await getPaletteInfo("con_art", "p"))?.size).toBe(read ? count : undefined);
+  });
+
   it("isTokenMinted reads the `minted` hash (true for burned ids too)", async () => {
     const getState = vi.fn(async (_c: string, variable: string) =>
       variable === "minted" ? "true" : null

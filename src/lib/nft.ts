@@ -306,7 +306,7 @@ export async function getAllContentChunks(
   tokenId: string,
   chunkCount: number
 ): Promise<string> {
-  if (chunkCount <= 0 || chunkCount > MAX_CONTENT_CHUNK_COUNT) return "";
+  if (chunkCount > MAX_CONTENT_CHUNK_COUNT) return "";
   const chunks = await Promise.all(
     Array.from({ length: chunkCount }, (_, i) => getContentChunk(contract, tokenId, i))
   );
