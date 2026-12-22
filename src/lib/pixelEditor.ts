@@ -1,14 +1,21 @@
-/** Pure drawing operations behind the pixel editor. */
+/** The drawing behind the pixel editor, and everything that can be done to it. */
 
-import { framesToPixels, MAX_PIXEL_DATA_LENGTH, type PixelGridFrame } from "./pixelgrid";
+import { MAX_PIXEL_DATA_LENGTH, type PixelGridFrame } from "./pixelgrid";
 
-/** One frame: `width * height` palette indices, row by row. */
-export interface PixelEditorFrame {
-  indices: number[];
+/**
+ * Every frame has `width * height` palette indices, row by row, and every
+ * index has a color. All changes go through the functions below, which keep
+ * it that way and return a new drawing.
+ */
+export interface Drawing {
+  width: number;
+  height: number;
+  colors: string[];
+  frames: PixelGridFrame[];
 }
 
-/** Palette index 0 is the background, which the eraser and new cells use. */
-export const BACKGROUND_INDEX = 0;
+/** The first color is the background: blank, erased and new cells have it. */
+export const BACKGROUND = 0;
 
 /** Larger grids are valid on-chain but too fine to paint by hand. */
 export const MAX_EDITOR_SIZE = 32;
@@ -19,54 +26,96 @@ export function maxFrames(width: number, height: number): number {
   return Math.min(MAX_EDITOR_FRAMES, Math.floor(MAX_PIXEL_DATA_LENGTH / (width * height)));
 }
 
-export function blankFrame(width: number, height: number): PixelEditorFrame {
-  return { indices: new Array<number>(width * height).fill(BACKGROUND_INDEX) };
+function blankFrame(width: number, height: number): PixelGridFrame {
+  return { indices: new Array<number>(width * height).fill(BACKGROUND) };
 }
 
-function mapIndices(
-  frames: PixelEditorFrame[],
-  change: (index: number) => number
-): PixelEditorFrame[] {
-  return frames.map((frame) => ({ indices: frame.indices.map(change) }));
+export function newDrawing(width: number, height: number, colors: string[]): Drawing {
+  return { width, height, colors, frames: [blankFrame(width, height)] };
 }
 
-export function resizeFrames(
-  frames: PixelEditorFrame[],
-  oldWidth: number,
-  oldHeight: number,
-  newWidth: number,
-  newHeight: number
-): PixelEditorFrame[] {
-  if (frames.length === 0) return [blankFrame(newWidth, newHeight)];
-  return frames.map((frame) => ({
-    indices: blankFrame(newWidth, newHeight).indices.map((background, cell) => {
-      const x = cell % newWidth;
-      const y = Math.floor(cell / newWidth);
-      return x < oldWidth && y < oldHeight ? frame.indices[y * oldWidth + x] : background;
+export function isBlank({ frames }: Drawing): boolean {
+  return frames.every(({ indices }) => indices.every((index) => index === BACKGROUND));
+}
+
+function changeFrame(
+  drawing: Drawing,
+  frame: number,
+  change: (indices: number[]) => number[]
+): Drawing {
+  const frames = drawing.frames.map(({ indices }, i) => ({
+    indices: i === frame ? change(indices) : indices
+  }));
+  return { ...drawing, frames };
+}
+
+function mapIndices(drawing: Drawing, change: (index: number) => number): Drawing {
+  return {
+    ...drawing,
+    frames: drawing.frames.map(({ indices }) => ({ indices: indices.map(change) }))
+  };
+}
+
+export function paint(drawing: Drawing, frame: number, cells: number[], color: number): Drawing {
+  const painted = new Set(cells);
+  return changeFrame(drawing, frame, (indices) =>
+    indices.map((index, cell) => (painted.has(cell) ? color : index))
+  );
+}
+
+/** Recolors the area of equal, edge-connected cells around `start`. */
+export function fillArea(drawing: Drawing, frame: number, start: number, color: number): Drawing {
+  const { indices } = drawing.frames[frame];
+  const { width } = drawing;
+  const area = new Set<number>();
+  const pending = [start];
+  while (pending.length > 0) {
+    const cell = pending.pop()!;
+    if (area.has(cell) || indices[cell] !== indices[start]) continue;
+    area.add(cell);
+    const x = cell % width;
+    if (x > 0) pending.push(cell - 1);
+    if (x < width - 1) pending.push(cell + 1);
+    pending.push(cell - width, cell + width);
+  }
+  return paint(drawing, frame, [...area], color);
+}
+
+/** Adds a copy of a frame right after it, since animation changes little at a time. */
+export function addFrame(drawing: Drawing, frame: number): Drawing {
+  return { ...drawing, frames: drawing.frames.toSpliced(frame + 1, 0, drawing.frames[frame]) };
+}
+
+export function removeFrame(drawing: Drawing, frame: number): Drawing {
+  return { ...drawing, frames: drawing.frames.toSpliced(frame, 1) };
+}
+
+export function clearFrame(drawing: Drawing, frame: number): Drawing {
+  return changeFrame(drawing, frame, (indices) => indices.map(() => BACKGROUND));
+}
+
+export function resize(drawing: Drawing, width: number, height: number): Drawing {
+  const frames = drawing.frames.map(({ indices }) => ({
+    indices: blankFrame(width, height).indices.map((background, cell) => {
+      const x = cell % width;
+      const y = Math.floor(cell / width);
+      return x < drawing.width && y < drawing.height ? indices[y * drawing.width + x] : background;
     })
   }));
+  return { ...drawing, width, height, frames };
 }
 
-export function clampPaletteIndices(
-  frames: PixelEditorFrame[],
-  paletteSize: number
-): PixelEditorFrame[] {
-  return mapIndices(frames, (index) => (index >= paletteSize ? BACKGROUND_INDEX : index));
-}
-
-/** Drops one palette color: its pixels become background and later colors move down. */
-export function removePaletteIndex(
-  frames: PixelEditorFrame[],
-  removed: number
-): PixelEditorFrame[] {
-  return mapIndices(frames, (index) => {
-    if (index === removed) return BACKGROUND_INDEX;
+export function removeColor(drawing: Drawing, removed: number): Drawing {
+  const recolored = mapIndices(drawing, (index) => {
+    if (index === removed) return BACKGROUND;
     return index > removed ? index - 1 : index;
   });
+  return { ...recolored, colors: drawing.colors.toSpliced(removed, 1) };
 }
 
-export function highestPaletteIndex(frames: PixelEditorFrame[]): number {
-  return Math.max(...frames.flatMap((frame) => frame.indices));
+export function replaceColors(drawing: Drawing, colors: string[]): Drawing {
+  const kept = mapIndices(drawing, (index) => (index < colors.length ? index : BACKGROUND));
+  return { ...kept, colors };
 }
 
 /** The cells on a straight line from one cell to another, both included. */
@@ -81,31 +130,4 @@ export function cellsBetween(from: number, to: number, width: number): number[] 
     const y = y0 + Math.sign(dy) * Math.ceil(Math.abs(dy) * progress - 0.5);
     return y * width + x;
   });
-}
-
-/** Recolors the area of equal, edge-connected cells around `start`. */
-export function floodFill(
-  indices: number[],
-  width: number,
-  start: number,
-  color: number
-): number[] {
-  const target = indices[start];
-  const next = [...indices];
-  if (target === color) return next;
-  const pending = [start];
-  while (pending.length > 0) {
-    const cell = pending.pop()!;
-    if (next[cell] !== target) continue;
-    next[cell] = color;
-    const x = cell % width;
-    if (x > 0) pending.push(cell - 1);
-    if (x < width - 1) pending.push(cell + 1);
-    pending.push(cell - width, cell + width);
-  }
-  return next;
-}
-
-export function framesToPixelString(frames: PixelEditorFrame[]): string {
-  return framesToPixels(frames satisfies PixelGridFrame[]);
 }

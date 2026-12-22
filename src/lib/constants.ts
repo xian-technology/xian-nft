@@ -31,6 +31,15 @@ export const MAX_TOKEN_ID_LENGTH = 128;
 /** Maximum on-chain prove-ownership proof length (matches contract). */
 export const MAX_PROOF_LENGTH = 512;
 
+/** Public Xian pages the app links to. */
+export const LINKS = {
+  site: "https://xian.technology",
+  source: "https://github.com/xian-technology/xian-nft",
+  docs: "https://docs.xian.technology/products/nft",
+  walletDocs: "https://docs.xian.technology/tools/xian-wallet-browser",
+  ide: "https://ide.xian.technology"
+} as const;
+
 /** Max basis points (10000 = 100%). */
 export const BPS_MAX = 10000;
 /** Soft cap for royalty UI to keep things reasonable. */
