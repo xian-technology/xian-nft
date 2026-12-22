@@ -217,7 +217,7 @@ Each deployment supplies its simulated chi plus the SDK margin (the bundle's
 `default_chi` is manifest information; supplying it would pay half of the unused
 chi). Use `--bundle` to select another validated bundle. Product-specific
 constructor settings remain in the bootstrap script. The `deploy` group includes
-`xian-tech-cli>=0.4.1,<0.5` for shared validation and `xian-tech-py[hybrid]>=0.7.1,<0.8` for source
+`xian-tech-cli>=0.5.0,<0.6` for shared validation and `xian-tech-py[hybrid]>=0.8.0,<0.9` for source
 submission.
 
 Use `--checker-chi` and `--collection-chi` to supply an explicit budget instead.
