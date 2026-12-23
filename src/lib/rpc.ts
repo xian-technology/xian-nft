@@ -1,6 +1,6 @@
 /** Raw content reads and SDK-backed indexed event reads for the marketplace. */
 
-import type { XianIndexedEvent } from "@xian-tech/client";
+import { AbciError, type XianIndexedEvent } from "@xian-tech/client";
 import { getClient, getRpcUrl } from "./xian";
 import { INDEXER_EVENT_MAX_ITEMS, INDEXER_EVENT_PAGE_SIZE } from "./constants";
 import { fetchRpc } from "./previewRpc";
@@ -144,13 +144,15 @@ export async function getRecentEvents(
   }
 }
 
-/**
- * Cheap one-shot probe of the indexer's `/recent_events` endpoint.
- * Returns true when the node exposes the indexer surface we depend on
- * (discovery, activity feed, profile lookups). Used by the global
- * IndexerStatusBanner to tell users why parts of the UI are degraded.
- */
-export async function probeIndexer(): Promise<boolean> {
-  const result = await getRecentEvents(1);
-  return result.available;
+/** `no-index`: the node answers, but without the event index (BDS) that lists need. */
+export type NodeStatus = "ready" | "no-index" | "unreachable";
+
+export async function probeNode(): Promise<NodeStatus> {
+  try {
+    const { available } = await getClient().getRecentEvents({ limit: 1 });
+    return available ? "ready" : "no-index";
+  } catch (error) {
+    // An AbciError is an answer: the node does not know the query.
+    return error instanceof AbciError ? "no-index" : "unreachable";
+  }
 }

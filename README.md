@@ -73,8 +73,8 @@ uv run --group deploy python scripts/bootstrap_nft.py
 - NFT owners, royalty receivers, and collection operators must use lowercase
   without surrounding whitespace for 64-character hexadecimal account keys. Named contract
   destinations retain their exact spelling.
-- Indexer-down banner when the configured node doesn't expose the indexer
-  endpoints PixelSnek depends on.
+- A banner that tells a node that does not answer from one that runs without its event
+  index (BDS), so an empty page is explained
 - To resume an interrupted chunked mint, select the same collection, enter the
   same token ID, and upload the original media. PixelSnek checks the collection's
   on-chain state, skips matching chunks, and locks the completed content.

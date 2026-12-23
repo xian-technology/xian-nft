@@ -4,7 +4,7 @@ import { ChainMismatchBanner } from "./components/ChainMismatchBanner";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Footer } from "./components/Footer";
 import { Header, MobileDock } from "./components/Header";
-import { IndexerStatusBanner } from "./components/IndexerStatusBanner";
+import { NodeStatusBanner } from "./components/NodeStatusBanner";
 import { ScrollToTop } from "./components/ScrollToTop";
 import { SnekLoader } from "./components/Snek";
 import { Toasts } from "./components/Toasts";
@@ -30,7 +30,7 @@ export default function App() {
           <div className="flex min-h-dvh flex-col">
             <Header />
             <ChainMismatchBanner />
-            <IndexerStatusBanner />
+            <NodeStatusBanner />
             <main className="flex-1">
               <Pages />
             </main>

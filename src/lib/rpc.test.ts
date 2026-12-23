@@ -12,7 +12,7 @@ vi.mock("./xian", () => ({
 
 import { loadActivity } from "./activity";
 import { verifyXSC005 } from "./collections";
-import { getRecentEvents, listEvents, probeIndexer } from "./rpc";
+import { getRecentEvents, listEvents, probeNode } from "./rpc";
 import { listAllTokenIds, listTokenIdsTouchingAccount } from "./tokens";
 
 function abciResponse(value: unknown) {
@@ -111,15 +111,20 @@ describe("live indexer wire format", () => {
     expect(await getRecentEvents(10)).toEqual({ available: true, items: [event], limit: 10, offset: 0 });
   });
 
-  it("distinguishes an empty index from an unavailable index", async () => {
+  it("tells a node without an index from a node that does not answer", async () => {
     serve([]);
-    expect(await probeIndexer()).toBe(true);
+    expect(await probeNode()).toBe("ready");
     serve(null);
-    expect(await probeIndexer()).toBe(false);
+    expect(await probeNode()).toBe("no-index");
     serve({ available: false, items: [] });
-    expect(await probeIndexer()).toBe(false);
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    expect(await probeNode()).toBe("no-index");
+    // What a node without BDS says.
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      result: { response: { code: 1, log: "Unknown query path: recent_events", value: "AA==" } }
+    }))));
+    expect(await probeNode()).toBe("no-index");
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
     expect(await listEvents("con_nft", "Transfer")).toEqual([]);
-    expect(await probeIndexer()).toBe(false);
+    expect(await probeNode()).toBe("unreachable");
   });
 });
