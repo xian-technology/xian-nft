@@ -3,10 +3,10 @@ import { Eraser, PaintBucket, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import type { DrawingState } from "../../hooks/useDrawing";
 import { MAX_PALETTE_SIZE } from "../../lib/constants";
 import {
-  addFrame, BACKGROUND, cellsBetween, clearFrame, fillArea, MAX_EDITOR_SIZE, maxFrames,
+  addFrame, BACKGROUND, cellsBetween, clearFrame, fillArea, MAX_EDITOR_FRAMES, MAX_EDITOR_SIZE,
   paint, removeColor, removeFrame, replaceColors, resize
 } from "../../lib/pixelEditor";
-import { MAX_FRAME_DELAY_MS, paletteColorToCss } from "../../lib/pixelgrid";
+import { MAX_FRAME_DELAY_MS } from "../../lib/pixelgrid";
 import { drawFrame, PixelFrames } from "../PixelFrames";
 
 type Tool = "draw" | "fill" | "erase";
@@ -19,19 +19,17 @@ const TOOLS = [
 
 const SIZES = Array.from({ length: MAX_EDITOR_SIZE }, (_, i) => i + 1);
 
-export function PixelEditor({ state, frameDelayMs, onFrameDelay, lockedColors }: {
+export function PixelEditor({ state, frameDelayMs, onFrameDelay }: {
   state: DrawingState;
   frameDelayMs: number;
   onFrameDelay: (ms: number) => void;
-  /** The palette is already on the chain, so its colors cannot change. */
-  lockedColors: boolean;
 }) {
   const { drawing, change, undo, canUndo } = state;
   const { width, height, colors, frames } = drawing;
   const [tool, setTool] = useState<Tool>("draw");
   const [chosenColor, setColor] = useState(1);
   const [chosenFrame, setFrame] = useState(0);
-  // Undo or a new palette can leave fewer of them than were chosen.
+  // Undo can leave fewer of them than were chosen.
   const color = Math.min(chosenColor, colors.length - 1);
   const frame = Math.min(chosenFrame, frames.length - 1);
 
@@ -78,7 +76,6 @@ export function PixelEditor({ state, frameDelayMs, onFrameDelay, lockedColors }:
       <Palette
         colors={colors}
         active={color}
-        locked={lockedColors}
         onPick={(index) => {
           setColor(index);
           if (tool === "erase") setTool("draw");
@@ -113,7 +110,7 @@ export function PixelEditor({ state, frameDelayMs, onFrameDelay, lockedColors }:
               <PixelFrames width={width} height={height} colors={colors} frames={frames.slice(index, index + 1)} frameDelayMs={0} label="" />
             </button>
           ))}
-          {frames.length < maxFrames(width, height) && (
+          {frames.length < MAX_EDITOR_FRAMES && (
             <button
               type="button"
               className="btn btn-sm h-14"
@@ -252,10 +249,9 @@ function DrawingSurface({ width, height, colors, frame, onStroke }: {
   );
 }
 
-function Palette({ colors, active, locked, onPick, onEdit, onAdd, onRemove }: {
+function Palette({ colors, active, onPick, onEdit, onAdd, onRemove }: {
   colors: string[];
   active: number;
-  locked: boolean;
   onPick: (index: number) => void;
   onEdit: (color: string) => void;
   onAdd: () => void;
@@ -277,35 +273,31 @@ function Palette({ colors, active, locked, onPick, onEdit, onAdd, onRemove }: {
               index === active ? "z-1 scale-110 outline-2 outline-base-content" : "hover:scale-105"
             }`}
           >
-            <span className="absolute inset-0 border border-line" style={{ background: paletteColorToCss(value) }} />
+            <span className="absolute inset-0 border border-line" style={{ background: value }} />
           </button>
         ))}
-        {!locked && colors.length < MAX_PALETTE_SIZE && (
+        {colors.length < MAX_PALETTE_SIZE && (
           <button type="button" className="btn-icon size-10 bg-base-200" onClick={onAdd} aria-label="Add a color" title="Add a color">
             <Plus size={18} />
           </button>
         )}
       </div>
-      {locked ? (
-        <p className="text-sm text-muted">This palette is already on the chain, so its colors are fixed.</p>
-      ) : (
-        <div className="flex items-center gap-4 text-sm">
-          <label className="flex min-h-9 cursor-pointer items-center gap-2 font-semibold">
-            <input
-              type="color"
-              className="size-8 cursor-pointer"
-              value={/^#[0-9a-f]{6}$/i.test(color) ? color : "#000000"}
-              onChange={(event) => onEdit(event.target.value)}
-            />
-            Change this color
-          </label>
-          {active !== BACKGROUND && (
-            <button type="button" className="min-h-9 font-semibold text-muted hover:text-base-content" onClick={onRemove}>
-              Remove it
-            </button>
-          )}
-        </div>
-      )}
+      <div className="flex items-center gap-4 text-sm">
+        <label className="flex min-h-9 cursor-pointer items-center gap-2 font-semibold">
+          <input
+            type="color"
+            className="size-8 cursor-pointer"
+            value={/^#[0-9a-f]{6}$/i.test(color) ? color : "#000000"}
+            onChange={(event) => onEdit(event.target.value)}
+          />
+          Change this color
+        </label>
+        {active !== BACKGROUND && (
+          <button type="button" className="min-h-9 font-semibold text-muted hover:text-base-content" onClick={onRemove}>
+            Remove it
+          </button>
+        )}
+      </div>
     </div>
   );
 }

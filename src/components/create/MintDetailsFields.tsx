@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { Plus, X } from "lucide-react";
 import type { MintDraftState } from "../../hooks/useMintDraft";
 import { MAX_TOKEN_ID_LENGTH, ROYALTY_BPS_MAX } from "../../lib/constants";
-import { draftProblem } from "../../lib/mintDraft";
+import { draftProblem, type MintDraft } from "../../lib/mintDraft";
 import { AddressField } from "../AddressField";
 import { Field } from "../Field";
 import { Notice } from "../Notice";
@@ -14,18 +15,19 @@ export function MintDetailsFields({ form, stage, advanced, blocked }: {
   /** What the running mint is doing, or null when idle. */
   stage: string | null;
   /** Rarely needed fields of one form. */
-  advanced: ReactNode;
+  advanced?: ReactNode;
   /** Why this artwork cannot be minted yet. */
   blocked: string | null;
 }) {
-  const { draft, update, details, account, choices, runsNone } = form;
+  const { draft, update, details, account, choices, hasNone } = form;
   const problem = blocked ?? draftProblem(draft);
 
   return (
     <div className="space-y-6">
-      {runsNone && (
+      {hasNone && (
         <Notice action={<Link to="/create?mode=register" className="btn btn-sm bg-panel">Add your collection</Link>}>
-          You don't run a collection we know of. Only the account that runs a collection can mint into it.
+          You can't mint into a collection we know of. A collection takes art from the account that runs it, or from
+          everyone if that account opens it.
         </Notice>
       )}
       <Field label="Name">
@@ -47,6 +49,7 @@ export function MintDetailsFields({ form, stage, advanced, blocked }: {
           maxLength={512}
         />
       </Field>
+      <AttributeFields rows={draft.attributes} onChange={(attributes) => update({ attributes })} />
       <CollectionField choices={choices} value={details.contract} onChange={(contract) => update({ contract })} />
       <Field
         label={<span>Royalty: <span className="tabular-nums">{draft.royaltyBps / 100}%</span></span>}
@@ -112,6 +115,51 @@ export function MintDetailsFields({ form, stage, advanced, blocked }: {
   );
 }
 
+/** Traits collectors can compare and search for, like Background: Blue. */
+function AttributeFields({ rows, onChange }: {
+  rows: MintDraft["attributes"];
+  onChange: (rows: MintDraft["attributes"]) => void;
+}) {
+  return (
+    <fieldset className="space-y-2">
+      <legend className="flex w-full justify-between gap-3 text-sm font-semibold">
+        Attributes <span className="font-normal text-muted">Optional</span>
+      </legend>
+      {rows.map(([name, value], index) => (
+        <div key={index} className="flex gap-2">
+          <input
+            className="control min-w-0"
+            aria-label={`Name of attribute ${index + 1}`}
+            placeholder="Background"
+            value={name}
+            onChange={(event) => onChange(rows.with(index, [event.target.value, value]))}
+          />
+          <input
+            className="control min-w-0"
+            aria-label={`Value of attribute ${index + 1}`}
+            placeholder="Blue"
+            value={value}
+            onChange={(event) => onChange(rows.with(index, [name, event.target.value]))}
+          />
+          <button
+            type="button"
+            className="btn-icon shrink-0"
+            onClick={() => onChange(rows.toSpliced(index, 1))}
+            aria-label={`Remove attribute ${index + 1}`}
+            title="Remove"
+          >
+            <X size={18} />
+          </button>
+        </div>
+      ))}
+      <button type="button" className="btn btn-sm" onClick={() => onChange([...rows, ["", ""]])}>
+        <Plus size={16} /> Add an attribute
+      </button>
+      <p className="text-sm text-muted">Traits like "Background: Blue". They can't be changed after minting.</p>
+    </fieldset>
+  );
+}
+
 function CollectionField({ choices, value, onChange }: {
   choices: MintDraftState["choices"];
   value: string;
@@ -120,7 +168,7 @@ function CollectionField({ choices, value, onChange }: {
   const listed = choices.some(({ contract }) => contract === value);
   if (choices.length === 0) {
     return (
-      <Field label="Collection" hint="The contract name of a collection you run.">
+      <Field label="Collection" hint="The contract name of a collection you can mint into.">
         <input className="control" value={value} onChange={(event) => onChange(event.target.value)} placeholder="con_my_collection" required />
       </Field>
     );

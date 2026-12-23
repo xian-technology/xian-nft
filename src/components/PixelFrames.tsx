@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { paletteColorToCss, type PixelGridFrame } from "../lib/pixelgrid";
+import type { PixelGridFrame } from "../lib/pixelgrid";
 
 interface PixelFramesProps {
   width: number;
@@ -24,7 +24,7 @@ export function drawFrame(
   if (!context) return;
   context.clearRect(0, 0, canvas.width, canvas.height);
   indices.forEach((index, cell) => {
-    context.fillStyle = paletteColorToCss(colors[index]);
+    context.fillStyle = colors[index] ?? "transparent";
     context.fillRect(cell % width, Math.floor(cell / width), 1, 1);
   });
 }

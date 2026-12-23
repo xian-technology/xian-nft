@@ -1,11 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Upload } from "lucide-react";
 import { useMintDraft } from "../../hooks/useMintDraft";
-import {
-  MAX_CONTENT_CHUNK_COUNT,
-  MAX_CONTENT_CHUNK_LENGTH,
-  MAX_INLINE_CONTENT_LENGTH
-} from "../../lib/constants";
+import { MAX_PART_BYTES, MAX_PARTS } from "../../lib/constants";
+import { splitIntoParts } from "../../lib/hash";
 import { readMediaFile } from "../../lib/mediaFile";
 import { readMintProgress, writeMintProgress } from "../../lib/mintProgress";
 import { mintWithContent } from "../../lib/nft";
@@ -16,26 +13,21 @@ import { Media } from "../TokenMedia";
 import { MintDetailsFields } from "./MintDetailsFields";
 
 const EMPTY_MEDIA: MediaInput = { mimeType: "image/svg+xml", encoding: "utf8", content: "", uri: "" };
-const MAX_CONTENT_LENGTH = MAX_CONTENT_CHUNK_COUNT * MAX_CONTENT_CHUNK_LENGTH;
 
-function mediaProblem({ content, uri }: MediaInput): string | null {
+function mediaProblem({ content, uri }: MediaInput, parts: number): string | null {
   if (!content && !uri) return "Add a file first";
-  if (content.length > MAX_CONTENT_LENGTH) return "This file is too large to store on the chain";
-  return null;
+  return parts > MAX_PARTS ? "This file is too large to store on the chain" : null;
 }
 
-/** Larger files are minted empty, filled part by part, and then locked. */
-function storageNote({ content }: MediaInput): string {
-  if (content.length <= MAX_INLINE_CONTENT_LENGTH) {
-    return "Small files take one transaction. Files over about 6 KB are stored in parts, with one transaction each.";
-  }
-  const parts = Math.ceil(content.length / MAX_CONTENT_CHUNK_LENGTH);
-  return `This file is stored in ${parts} parts, so your wallet asks you ${parts + 2} times. You can continue later if it stops.`;
+function storageNote(parts: number): string {
+  if (parts === 1) return "Files up to about 70 KB take one transaction. Larger ones, up to about 700 KB, are stored in parts.";
+  return `This file is stored in ${parts} parts, so your wallet asks you ${parts} times. You can continue later if it stops.`;
 }
 
 export function UploadForm() {
   const { form, mint, stage } = useMintDraft();
   const [media, setMedia] = useState<MediaInput>(EMPTY_MEDIA);
+  const parts = useMemo(() => splitIntoParts(media.content, MAX_PART_BYTES).length, [media.content]);
   const [interrupted, setInterrupted] = useState(readMintProgress);
   const change = (changes: Partial<MediaInput>) => setMedia((current) => ({ ...current, ...changes }));
 
@@ -53,7 +45,7 @@ export function UploadForm() {
       report("Check your wallet");
       return mintWithContent({ ...details, ...media }, (progress) => {
         saveProgress(progress);
-        if (progress) report(uploadStage(progress.nextIndex, progress.chunkCount));
+        if (progress) report(`Storing part ${progress.nextIndex + 1} of ${progress.chunkCount}`);
       });
     });
   }
@@ -62,7 +54,7 @@ export function UploadForm() {
     <form className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]" onSubmit={submit}>
       <div className="lg:sticky lg:top-24 lg:self-start">
         <FileDrop media={media} name={form.details.name} onFile={async (file) => change(await readMediaFile(file))} />
-        <p className="mt-3 text-sm text-muted">{storageNote(media)}</p>
+        <p className="mt-3 text-sm text-muted">{storageNote(parts)}</p>
       </div>
       <div className="space-y-6">
         {interrupted && !stage && (
@@ -72,7 +64,7 @@ export function UploadForm() {
             }
           >
             The upload of "{interrupted.tokenId}" to {interrupted.contract} stopped at part{" "}
-            {Math.min(interrupted.nextIndex + 1, interrupted.chunkCount)} of {interrupted.chunkCount}.{" "}
+            {interrupted.nextIndex + 1} of {interrupted.chunkCount}.{" "}
             {canContinue
               ? "Mint again to go on from there."
               : "To finish it, add the same file, pick the same collection and enter the same token ID."}
@@ -81,7 +73,7 @@ export function UploadForm() {
         <MintDetailsFields
           form={form}
           stage={stage}
-          blocked={mediaProblem(media)}
+          blocked={mediaProblem(media, parts)}
           advanced={
             <>
               <Field label="Link to the artwork" hint="An https or ipfs address, shown when there is no file.">
@@ -104,10 +96,6 @@ export function UploadForm() {
       </div>
     </form>
   );
-}
-
-function uploadStage(part: number, count: number): string {
-  return part === count ? "Locking the artwork" : `Storing part ${part + 1} of ${count}`;
 }
 
 function FileDrop({ media, name, onFile }: {

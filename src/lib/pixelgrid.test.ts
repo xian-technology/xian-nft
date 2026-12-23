@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   framesToPixels,
   indexToChar,
+  paletteColors,
+  paletteFromColors,
   paletteIndexFor,
   pixelGridHashSource,
   pixelsToFrames
 } from "./pixelgrid";
-import { PIXEL_ALPHABET, PIXELGRID_SCHEMA } from "./constants";
+import { PIXEL_ALPHABET } from "./constants";
 
 describe("pixelgrid helpers", () => {
   it("PIXEL_ALPHABET maps both ways", () => {
@@ -26,7 +28,7 @@ describe("pixelgrid helpers", () => {
     const encoded = framesToPixels(frames);
     expect(encoded).toBe("01233210");
     const decoded = pixelsToFrames({
-      paletteId: "x",
+      palette: "000000ff".repeat(4),
       width: 2,
       height: 2,
       frameCount: 2,
@@ -39,7 +41,7 @@ describe("pixelgrid helpers", () => {
   it("pixelsToFrames rejects mismatched lengths", () => {
     expect(() =>
       pixelsToFrames({
-        paletteId: "x",
+        palette: "000000ff".repeat(4),
         width: 2,
         height: 2,
         frameCount: 1,
@@ -51,17 +53,24 @@ describe("pixelgrid helpers", () => {
 
   it("pixelGridHashSource matches the contract format", () => {
     const source = pixelGridHashSource({
-      paletteId: "neon",
+      palette: "000000ffff00aaff",
       width: 4,
       height: 2,
       frameCount: 2,
       frameDelayMs: 120,
       pixels: "0123012301230123"
     });
-    expect(source).toBe(`${PIXELGRID_SCHEMA}:neon:4:2:2:120:0123012301230123`);
+    expect(source).toBe("xian.pixelgrid.v2:000000ffff00aaff:4:2:2:120:0123012301230123");
   });
 
   it("paletteIndexFor rejects out-of-alphabet characters", () => {
     expect(() => paletteIndexFor("!")).toThrow();
+  });
+
+  it("writes the editor's colors as a palette and reads them back for the canvas", () => {
+    const palette = paletteFromColors(["transparent", "#0F1210", "#ffffff"]);
+    expect(palette).toBe("000000000f1210ffffffffff");
+    expect(paletteColors(palette)).toEqual(["#00000000", "#0f1210ff", "#ffffffff"]);
+    expect(paletteColors("")).toEqual([]);
   });
 });

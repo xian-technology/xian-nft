@@ -61,19 +61,23 @@ const FRIEND = "c".repeat(64);
 const TOKEN: TokenMetadata = {
   contract: "con_art", tokenId: "sample-token", owner: OWNER, creator: OWNER, createdAt: null,
   name: "Sample", description: "", mimeType: "text/plain", encoding: "utf8", uri: "", content: "hello",
-  contentHash: "", chunkCount: 0, contentLocked: true, royaltyReceiver: OWNER, royaltyBps: 500, likes: 3, proof: "",
-  renderSchema: "", paletteId: "", width: 0, height: 0, frameCount: 0, frameDelayMs: 0, pixelEncoding: ""
+  contentHash: "", chunkCount: 1, contentLocked: true, royaltyReceiver: OWNER, royaltyBps: 500, likes: 3, proof: "",
+  attributes: {}, pixelGrid: null
 };
 
 /** The buttons someone finds on the page, by their text. */
 function actionsFor(account: string | null, listing: Partial<ListingInfo> | null): string[] {
+  const page = openToken(account, listing);
+  return [...page.matchAll(/<button.*?<\/button>/g)].map(([button]) => button.replace(/<[^>]+>/g, " ").trim());
+}
+
+function openToken(account: string | null, listing: Partial<ListingInfo> | null, changes: Partial<TokenMetadata> = {}): string {
   wallet.account = account;
   vi.mocked(useToken).mockReturnValueOnce({
-    collection: null, token: TOKEN, liked: false, loading: false, error: null, refresh: vi.fn(),
-    listing: listing && { seller: OWNER, currencyContract: "currency", price: "12.5", reservedFor: "", ...listing }
+    collection: null, token: { ...TOKEN, ...changes }, liked: false, loading: false, error: null, refresh: vi.fn(),
+    listing: listing && { seller: OWNER, price: "12.5", reservedFor: "", ...listing }
   });
-  const page = renderTokenRoute("sample-token");
-  return [...page.matchAll(/<button.*?<\/button>/g)].map(([button]) => button.replace(/<[^>]+>/g, " ").trim());
+  return renderTokenRoute("sample-token");
 }
 
 describe("what someone can do with a piece", () => {
@@ -103,5 +107,16 @@ describe("what someone can do with a piece", () => {
     expect(hasTools(OWNER)).toBe(true);
     expect(hasTools(VISITOR)).toBe(false);
     expect(hasTools(null)).toBe(false);
+  });
+});
+
+describe("attributes", () => {
+  it("are listed by name and value", () => {
+    const text = openToken(null, null, { attributes: { Background: "Blue", Eyes: "Laser" } })
+      .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(text).toContain("Attributes Background Blue Eyes Laser");
+  });
+  it("take no space when there are none", () => {
+    expect(openToken(null, null)).not.toContain("Attributes");
   });
 });

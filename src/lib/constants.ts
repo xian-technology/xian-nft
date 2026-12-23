@@ -18,7 +18,7 @@ export const NATIVE_CURRENCY = "currency";
 export const STANDARD_MARKER = "XSC-0005";
 
 /** XSC-0005 PixelGrid render-schema identifier (matches contract source). */
-export const PIXELGRID_SCHEMA = "xian.pixelgrid.v1";
+export const PIXELGRID_SCHEMA = "xian.pixelgrid.v2";
 /** XSC-0005 PixelGrid MIME type. */
 export const PIXELGRID_MIME = "application/x.xian.pixelgrid";
 /** XSC-0005 PixelGrid palette alphabet (each char encodes one palette index). */
@@ -47,11 +47,13 @@ export const ACTIVITY_PAGE_SIZE = 50;
 export const INDEXER_EVENT_PAGE_SIZE = 200;
 export const INDEXER_EVENT_MAX_ITEMS = 2_000;
 
-/** Reference XSC-0005 media storage limits. */
-export const MAX_INLINE_CONTENT_LENGTH = 8_192;
-export const MAX_CONTENT_CHUNK_LENGTH = 8_192;
-export const MAX_CONTENT_CHUNK_COUNT = 64;
-/** Maximum palette colors per contract (`MAX_PALETTE_SIZE`). */
+/** Stored size of one part of a file. A transaction can write just under 128 KiB. */
+export const MAX_PART_BYTES = 100_000;
+/** Maximum parts of one file (`MAX_CHUNK_COUNT`). */
+export const MAX_PARTS = 10;
+/** Maximum length of all attribute names and values together (`MAX_ATTRIBUTES_LENGTH`). */
+export const MAX_ATTRIBUTES_LENGTH = 2_000;
+/** Maximum palette colors per piece. */
 export const MAX_PALETTE_SIZE = 64;
 
 export const STORAGE_KEYS = {

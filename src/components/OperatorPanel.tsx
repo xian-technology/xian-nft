@@ -24,7 +24,7 @@ export function OperatorPanel({ metadata, onClose, onChanged }: {
   onClose: () => void;
   onChanged: () => void;
 }) {
-  const { busy, run } = useTransaction<FieldKey | "operator">();
+  const { busy, run } = useTransaction<FieldKey | "minting" | "operator">();
   const [edits, setEdits] = useState<Partial<Record<FieldKey, string>>>({});
   const [newOperator, setNewOperator] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -35,6 +35,15 @@ export function OperatorPanel({ metadata, onClose, onChanged }: {
       key,
       () => changeMetadata(metadata.contract, key, edits[key]!),
       { done: `${label} saved`, failed: `Could not save the ${label.toLowerCase()}` }
+    );
+    if (saved) onChanged();
+  }
+
+  async function setOpenMinting(open: boolean) {
+    const saved = await run(
+      "minting",
+      () => changeMetadata(metadata.contract, "open_minting", open),
+      { done: open ? "Every artist can mint now" : "Only you can mint now", failed: "Could not change who can mint" }
     );
     if (saved) onChanged();
   }
@@ -94,6 +103,19 @@ export function OperatorPanel({ metadata, onClose, onChanged }: {
             </form>
           );
         })}
+      </div>
+      <div className="mt-7 flex items-center justify-between gap-4 border-t border-line pt-6">
+        <div>
+          <p className="font-semibold">{metadata.openMinting ? "Every artist can mint here" : "Only you can mint here"}</p>
+          <p className="text-sm text-muted">
+            {metadata.openMinting
+              ? "New pieces name the artist as their creator. You cannot remove them."
+              : "Open it to let other artists mint their own pieces into this collection."}
+          </p>
+        </div>
+        <button type="button" className="btn" disabled={busy !== null} onClick={() => setOpenMinting(!metadata.openMinting)}>
+          {busy === "minting" && <SnekLoader />} {metadata.openMinting ? "Close" : "Open"}
+        </button>
       </div>
       <form
         className="mt-7 space-y-3 border-t border-line pt-6"

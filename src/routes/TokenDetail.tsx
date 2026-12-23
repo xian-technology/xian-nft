@@ -89,6 +89,8 @@ export default function TokenDetail() {
             ]}
           />
 
+          <Attributes attributes={token.attributes} />
+
           {token.proof && (
             <div className="border-l-4 border-accent pl-4">
               <h2 className="text-base">Proof from the owner</h2>
@@ -102,6 +104,24 @@ export default function TokenDetail() {
       </div>
       <History token={token} />
     </div>
+  );
+}
+
+function Attributes({ attributes }: Pick<TokenMetadata, "attributes">) {
+  const traits = Object.entries(attributes);
+  if (traits.length === 0) return null;
+  return (
+    <section>
+      <h2 className="mb-3 text-base">Attributes</h2>
+      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {traits.map(([name, value]) => (
+          <div key={name} className="bg-base-200 px-4 py-3">
+            <dt className="text-sm wrap-anywhere text-muted">{name}</dt>
+            <dd className="font-semibold wrap-anywhere">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
@@ -157,7 +177,7 @@ function OnChainDetails({ token }: { token: TokenMetadata }) {
     ["Encoding", token.encoding],
     ["Artwork can change", token.contentLocked ? "No, it is locked" : "Yes, it is not locked"]
   ];
-  if (token.chunkCount > 0) rows.push(["Stored in parts", token.chunkCount]);
+  if (token.chunkCount > 1) rows.push(["Stored in parts", token.chunkCount]);
   if (token.contentHash) {
     rows.push(["SHA-256", <CopyButton value={token.contentHash} label="fingerprint">{token.contentHash}</CopyButton>]);
   }

@@ -22,7 +22,6 @@ export interface ActivityItem {
   buyer?: string;
   /** Raw chain decimal string. Never `Number()` this — see lib/decimal.ts. */
   price?: string;
-  currencyContract?: string;
   account?: string;
   likes?: number;
   txHash?: string;
@@ -68,7 +67,6 @@ function normalize(evt: IndexedEvent, idx: number): ActivityItem | null {
     seller: (data.seller as string) ?? undefined,
     buyer: (data.buyer as string) ?? undefined,
     price: data.price != null ? toDecimalString(data.price) : undefined,
-    currencyContract: (data.currency_contract as string) ?? undefined,
     account: (data.account as string) ?? undefined,
     likes: data.likes != null ? toNumber(data.likes) : undefined,
     txHash: evt.tx_hash,

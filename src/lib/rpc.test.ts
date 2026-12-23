@@ -13,6 +13,7 @@ vi.mock("./xian", () => ({
 import { loadActivity } from "./activity";
 import { verifyXSC005 } from "./collections";
 import { getRecentEvents, listEvents, probeNode } from "./rpc";
+import { getTokenMetadata } from "./nft";
 import { listAllTokenIds, listTokenIdsTouchingAccount } from "./tokens";
 
 function abciResponse(value: unknown) {
@@ -165,5 +166,25 @@ describe("collection checks on a busy node", () => {
     const fetch = answer({ status: 0, result: true });
     expect(await Promise.all([verifyXSC005("con_shared"), verifyXSC005("con_shared")])).toEqual([true, true]);
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("artwork on the wire", () => {
+  it.each([
+    ["pixels that look like a number", "1230".repeat(64)],
+    ["a JSON file", '{"name":"Structured","edition":7}'],
+    ["text in quotes", '"hello"']
+  ])("keeps %s as they are stored", async (_label, content) => {
+    const state: Record<string, [info: string, text: string]> = {
+      "/get/con_art.owners:1": ["str", "alice"],
+      "/get/con_art.token_data:1": ["dict", JSON.stringify({ name: "One", chunk_count: 1 })],
+      "/get/con_art.content_chunks:1:0": ["str", content]
+    };
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+      const path = JSON.parse(new URL(input).searchParams.get("path") ?? "null");
+      const [info, text] = state[path] ?? ["", "\0"];
+      return new Response(JSON.stringify({ result: { response: { code: 0, info, value: btoa(text) } } }));
+    }));
+    expect((await getTokenMetadata("con_art", "1"))?.content).toBe(content);
   });
 });

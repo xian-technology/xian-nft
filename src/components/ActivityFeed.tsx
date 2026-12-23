@@ -65,7 +65,7 @@ function ActivityRow({ item, index, showToken }: { item: ActivityItem; index: nu
         {to && <AddressLink address={to} />}
       </div>
       <span className="text-right">
-        {item.price != null && <Price amount={item.price} currency={item.currencyContract} />}
+        {item.price != null && <Price amount={item.price} />}
       </span>
       <time dateTime={item.timestamp} title={item.timestamp} className="hidden text-right text-sm text-muted md:block">
         {timeAgo(item.timestamp)}

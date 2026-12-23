@@ -14,16 +14,20 @@ export interface MintDraftState {
   update: (changes: Partial<MintDraft>) => void;
   details: MintDetails;
   account: string | null;
-  /** Collections to choose from: the visitor's own first, or all when they run none. */
+  /** Collections the visitor can mint into, or all when there is none. */
   choices: ContractMetadata[];
-  runsNone: boolean;
+  hasNone: boolean;
 }
 
-/** Only the operator can mint, so stop before the first wallet request if it would fail. */
-async function assertOperator(contract: string, account: string): Promise<void> {
+function canMint({ operator, openMinting }: ContractMetadata, account: string | null): boolean {
+  return openMinting || isSameAddress(operator, account);
+}
+
+/** Stops before the first wallet request if the collection would refuse the mint. */
+async function assertCanMint(contract: string, account: string): Promise<void> {
   const collection = await getContractMetadata(contract);
   if (!collection) throw new Error(`"${contract}" is not an XSC-0005 collection on this network.`);
-  if (!isSameAddress(collection.operator, account)) {
+  if (!canMint(collection, account)) {
     throw new Error(
       `Only ${shortAddress(collection.operator)}, who runs "${contract}", can mint into it.`
     );
@@ -41,8 +45,9 @@ export function useMintDraft() {
   const [stage, setStage] = useState("");
 
   const { account } = wallet;
-  const own = collections.filter(({ operator }) => isSameAddress(operator, account));
-  const choices = own.length > 0 ? own : collections;
+  const mintable = collections.filter((collection) => canMint(collection, account));
+  // Without a wallet we don't know yet which collections are theirs.
+  const choices = account && mintable.length > 0 ? mintable : collections;
   const details = resolveDraft(draft, { contract: choices[0]?.contract ?? "", account });
 
   /**
@@ -58,7 +63,7 @@ export function useMintDraft() {
       const problem = tokenIdProblem(details.tokenId);
       if (problem) throw new Error(problem);
       setStage("Checking the collection");
-      await assertOperator(details.contract, account);
+      await assertCanMint(details.contract, account);
       await send(details, setStage);
     }, { done: "Minted", detail: details.name, failed: "Could not mint" });
     if (minted) navigate(tokenPath(details.contract, details.tokenId), { state: { minted: true } });
@@ -70,7 +75,7 @@ export function useMintDraft() {
     details,
     account,
     choices,
-    runsNone: !!account && !loading && own.length === 0
+    hasNone: !!account && !loading && mintable.length === 0
   };
   return { form, mint, stage: busy ? stage : null };
 }

@@ -43,7 +43,7 @@ export function TokenCard({ item, index = 0, showCollection = true }: {
         {showCollection && <p className="truncate text-sm text-muted">{item.collection.name}</p>}
         <p className="pt-0.5 text-[0.9375rem]">
           {listing ? (
-            <Price amount={listing.price} currency={listing.currencyContract} />
+            <Price amount={listing.price} />
           ) : (
             <span className="text-sm text-muted">Not for sale</span>
           )}

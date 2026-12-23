@@ -45,39 +45,42 @@ uv run --group deploy python scripts/bootstrap_nft.py
 ## Features
 
 - **Home** — art for sale, the ways to take part, collections, and the latest activity.
-- **Market** — every piece the visitor can buy, across collections, with search,
-  a collection filter and sorting. The filters are part of the address, so a view
+- **Market** — every piece the visitor can buy, across collections, with search by name or
+  attribute, a collection filter and sorting. The filters are part of the address, so a view
   can be shared. Reserved pieces show up only for their buyer.
 - **Collections** — browse every known XSC-0005 collection, or open one to see its
   pieces and details.
-- **Token page** — artwork, price, history and an integrity check, plus the
+- **Token page** — artwork, price, attributes, history and an integrity check, plus the
   actions that fit the visitor:
-  - Visitors buy (payment approval and purchase in one dialog) and like.
+  - Visitors buy (payment approval and purchase in one dialog) and like. The
+    purchase names the price the buyer saw and fails if it has changed.
   - Owners list for sale (native `currency`, optionally for one buyer), change
     the price in one transaction, cancel, transfer, burn, attach an ownership
     proof (`prove_ownership`), and give or take back access (`approve`/`revoke`
     and `set_approval_for_all`).
 - **Create** — draw or upload first; a wallet is needed only to mint. Minting works
-  in any collection you operate. The royalty and its receiver are fixed at mint and
-  reserved from later `set_token_field` edits.
+  in any collection you operate and in collections that are open to every artist.
+  A piece can have attributes such as "Background: Blue". Attributes, the royalty
+  and its receiver are fixed at mint.
   - **Draw** uses the XSC-0005 PixelGrid extension: a pixel editor for mouse,
     touch and keyboard with fill, undo, a palette of up to 64 colors and
-    animation frames. The palette is created and locked together with the piece,
-    or an existing one is reused by its ID.
-  - **Upload** takes images, video, sound, text and JSON.
+    animation frames. Artwork and colors are stored in one transaction.
+  - **Upload** takes images, video, sound, text and JSON. Files up to about 70 KB
+    take one transaction; larger ones, up to about 700 KB, one per part.
   - **Add a collection** checks any contract through `con_xsc005.is_XSC005`.
 - **Profile** — owned, listed, and created pieces of any address.
 - **Activity** — global event feed (mint / sale / list / transfer / like / burn).
-- **Operator tools** — collection operators edit the metadata and hand over the
-  operator role from the collection page.
+- **Operator tools** — collection operators edit the metadata, open the
+  collection to every artist or close it, and hand over the operator role from
+  the collection page.
 - NFT owners, royalty receivers, and collection operators must use lowercase
   without surrounding whitespace for 64-character hexadecimal account keys. Named contract
   destinations retain their exact spelling.
 - A banner that tells a node that does not answer from one that runs without its event
   index (BDS), so an empty page is explained
-- To resume an interrupted chunked mint, select the same collection, enter the
-  same token ID, and upload the original media. PixelSnek checks the collection's
-  on-chain state, skips matching chunks, and locks the completed content.
+- To resume an interrupted upload, select the same collection, enter the same
+  token ID, and upload the original file. PixelSnek checks which parts are on the
+  chain and sends only the missing ones.
 - Listing prices retain their full on-chain precision in the marketplace and
   purchase confirmation.
 - Auto-discovery of new XSC-0005 collections via the indexer's recent-events stream.
@@ -108,9 +111,8 @@ uv run --group deploy python scripts/bootstrap_nft.py
 - **Explicit indexer dependency.** Direct ownership and token-state reads use
   current chain state. Discovery, collection/token grids, profiles and activity
   need BDS events; unavailable indexing is shown as degraded service.
-- **Fail-closed settlement asset.** The reference marketplace seeds the chain
-  `currency` contract as its only payment token. Listings using arbitrary
-  contracts are rejected even when those contracts mimic `transfer_from`.
+- **One settlement asset.** The reference marketplace sells for the chain's own
+  `currency` token only, so no foreign token contract takes part in a sale.
 
 ## Contracts And Bootstrap
 
@@ -118,8 +120,8 @@ The product contract surface is:
 
 - `contracts/con_xsc005.py` — XSC-0005 checker
 - `contracts/con_xsc005_nft.py` — reference collection with minting, listing,
-  buying in the seeded `currency` token, royalties, approvals, likes,
-  ownership proofs, chunked content, and PixelGrid support
+  buying in the `currency` token, royalties, approvals, likes, attributes,
+  ownership proofs, large files in parts, and PixelGrid support
 - `contract-bundle.json` — hash-pinned bundle for the product repo
 
 Deploy onto an existing chain:
@@ -174,13 +176,14 @@ the token page tilt with the mouse through daisyUI's `hover-3d` (`TiltFrame`):
 PixelSnek talks to any XSC-0005 collection via:
 
 - **State reads** (`/get/<contract>.<var>:<keys>`): `metadata`, `token_data`, `owners`,
-  `balances`, `listings`, `approvals`, `operator_approvals`, `likes`, `content_chunks`,
-  `token_count`.
-- **Pure simulations** (`call`): `is_XSC005(contract)` on `con_xsc005`.
-- **Writes** (via injected wallet): `mint`, `mint_chunked`, `set_content_chunk`,
-  `lock_content`, `transfer`, `transfer_from`, `approve`, `revoke`,
-  `set_approval_for_all`, `list_for_sale`, `cancel_listing`, `buy`, `burn`, `like`,
-  `prove_ownership`, plus a currency-token `approve` step before `buy`.
+  `balances`, `listings`, `approvals`, `operator_approvals`, `likes`, `proofs`,
+  `content_chunks`, `token_count`.
+- **Pure simulations** (`call`): `is_XSC005(contract)` on `con_xsc005`, and
+  `token_metadata(token_id)` for collections that store their tokens in another way.
+- **Writes** (via injected wallet): `mint`, `mint_pixel_grid`, `set_content_chunk`,
+  `transfer`, `approve`, `revoke`, `set_approval_for_all`, `list_for_sale`,
+  `cancel_listing`, `buy`, `burn`, `like`, `prove_ownership`, `change_metadata`,
+  `change_operator`, plus a `currency` `approve` step before `buy`.
 - **Indexer events** (optional): `Transfer`, `TokenListed`, `TokenSale`, `TokenLiked`.
 
 ## Configuration

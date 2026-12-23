@@ -20,19 +20,14 @@ function baseToken(overrides: Partial<TokenMetadata> = {}): TokenMetadata {
     uri: "",
     content: "",
     contentHash: "",
-    chunkCount: 0,
+    chunkCount: 1,
     contentLocked: true,
     royaltyReceiver: "",
     royaltyBps: 0,
     likes: 0,
     proof: "",
-    renderSchema: "",
-    paletteId: "",
-    width: 0,
-    height: 0,
-    frameCount: 0,
-    frameDelayMs: 0,
-    pixelEncoding: "",
+    attributes: {},
+    pixelGrid: null,
     ...overrides
   };
 }
@@ -67,31 +62,25 @@ describe("verifyTokenContent", () => {
       verifyTokenContent(baseToken({ ...parts, content: "", contentLocked: false }))
     ).resolves.toBe("unfinished");
     // A file stored in one piece has nothing left to upload.
-    await expect(verifyTokenContent(baseToken({ ...parts, chunkCount: 0, contentLocked: false }))).resolves.toBe("mismatch");
+    await expect(verifyTokenContent(baseToken({ ...parts, chunkCount: 1, contentLocked: false }))).resolves.toBe("mismatch");
   });
 
   it("verifies pixel-grid content against the domain-separated hash source", async () => {
     const pixels = "0123012301230123";
-    const spec = {
-      paletteId: "neon",
+    const pixelGrid = {
+      palette: "000000ffff00aaff00ffffff00000000",
       width: 4,
       height: 2,
       frameCount: 2,
-      frameDelayMs: 120,
-      pixels
+      frameDelayMs: 120
     };
-    const contentHash = await sha256Hex(pixelGridHashSource(spec));
+    const contentHash = await sha256Hex(pixelGridHashSource({ ...pixelGrid, pixels }));
     const token = baseToken({
       mimeType: PIXELGRID_MIME,
       encoding: "palette-index-64",
       content: pixels,
       contentHash,
-      renderSchema: "xian.pixelgrid.v1",
-      paletteId: "neon",
-      width: 4,
-      height: 2,
-      frameCount: 2,
-      frameDelayMs: 120
+      pixelGrid
     });
     await expect(verifyTokenContent(token)).resolves.toBe("verified");
 

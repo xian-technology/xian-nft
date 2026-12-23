@@ -11,16 +11,15 @@ import { assertSendCallSucceeded, sendCall, type CallIntent, type SendCallResult
 import { toNumber, maybeDate } from "./format";
 import { toDecimalString } from "./decimal";
 import {
-  MAX_CONTENT_CHUNK_COUNT,
-  MAX_PALETTE_SIZE,
-  MAX_CONTENT_CHUNK_LENGTH,
-  MAX_INLINE_CONTENT_LENGTH,
+  MAX_PART_BYTES,
+  MAX_PARTS,
   NATIVE_CURRENCY,
+  PIXELGRID_SCHEMA,
   STANDARD_MARKER,
   XSC005_CHECKER
 } from "./constants";
-import { sha256Hex, splitIntoChunks } from "./hash";
-import { getStateString } from "./rpc";
+import { sha256Hex, splitIntoParts } from "./hash";
+import type { PixelGrid, PixelGridSpec } from "./pixelgrid";
 
 export interface ContractMetadata {
   contract: string;
@@ -31,6 +30,8 @@ export interface ContractMetadata {
   image: string;
   website: string;
   operator: string;
+  /** Whether every account can mint, not only the operator. */
+  openMinting: boolean;
   tokenCount: number;
 }
 
@@ -53,19 +54,13 @@ export interface TokenMetadata {
   royaltyBps: number;
   likes: number;
   proof: string;
-  /** XSC-0005 PixelGrid extension fields (empty / 0 for non-pixel-grid tokens). */
-  renderSchema: string;
-  paletteId: string;
-  width: number;
-  height: number;
-  frameCount: number;
-  frameDelayMs: number;
-  pixelEncoding: string;
+  attributes: Record<string, string>;
+  /** How to draw `content`, for pixel art. */
+  pixelGrid: PixelGrid | null;
 }
 
 export interface ListingInfo {
   seller: string;
-  currencyContract: string;
   /**
    * Raw chain decimal string. Always pass through string-decimal helpers
    * (`lib/decimal`) — never `Number()` it. The XSC-0005 contract stores
@@ -74,15 +69,6 @@ export interface ListingInfo {
    */
   price: string;
   reservedFor: string;
-}
-
-export interface PaletteInfo {
-  paletteId: string;
-  name: string;
-  size: number;
-  locked: boolean;
-  creator: string;
-  createdAt: Date | null;
 }
 
 function asString(value: unknown, fallback = ""): string {
@@ -138,7 +124,7 @@ export async function isXSC005(contract: string): Promise<boolean> {
 export async function getContractMetadata(contract: string): Promise<ContractMetadata | null> {
   if (!contract) return null;
   const client = getClient();
-  const [standard, name, symbol, description, image, website, operator, tokenCount] = await Promise.all([
+  const [standard, name, symbol, description, image, website, operator, openMinting, tokenCount] = await Promise.all([
     client.getState(contract, "metadata", ["standard"]),
     client.getState(contract, "metadata", ["collection_name"]),
     client.getState(contract, "metadata", ["collection_symbol"]),
@@ -146,6 +132,7 @@ export async function getContractMetadata(contract: string): Promise<ContractMet
     client.getState(contract, "metadata", ["collection_image"]),
     client.getState(contract, "metadata", ["collection_website"]),
     client.getState(contract, "metadata", ["operator"]),
+    client.getState(contract, "metadata", ["open_minting"]),
     client.getState(contract, "token_count")
   ]);
 
@@ -160,6 +147,7 @@ export async function getContractMetadata(contract: string): Promise<ContractMet
     image: asString(image),
     website: asString(website),
     operator: asString(operator),
+    openMinting: asBool(openMinting),
     tokenCount: toNumber(tokenCount)
   };
 }
@@ -169,30 +157,18 @@ export async function ownerOf(contract: string, tokenId: string): Promise<string
   return asString(v);
 }
 
-/**
- * Whether a token_id has ever been minted in a collection.
- *
- * Mirrors the contract's `require_unminted_token` (which checks the `minted`
- * hash, not `owners`) so the check stays correct for burned ids — a burned
- * token has `owner == ""` but `minted == true` and can't be re-minted.
- */
+/** Whether a token ID was ever used. The record of a burned token stays, so its ID is never free again. */
 export async function isTokenMinted(contract: string, tokenId: string): Promise<boolean> {
-  const v = await getClient().getState(contract, "minted", [tokenId]);
-  return asBool(v);
+  return (await getClient().getState(contract, "token_data", [tokenId])) != null;
 }
 
 /**
- * Balance of a payment/currency token for an account, as a precise decimal
- * string. XSC-001-style tokens expose a `balances` hash; we never funnel this
- * through `Number` so high-precision balances compare correctly against prices.
+ * XIAN balance of an account as a precise decimal string. It never passes
+ * through `Number`, so it compares correctly against prices.
  */
-export async function getCurrencyBalance(
-  currencyContract: string,
-  account: string
-): Promise<string> {
-  if (!currencyContract || !account) return "0";
-  const v = await getClient().getState(currencyContract, "balances", [account]);
-  return toDecimalString(v);
+export async function getCurrencyBalance(account: string): Promise<string> {
+  if (!account) return "0";
+  return toDecimalString(await getClient().getState(NATIVE_CURRENCY, "balances", [account]));
 }
 
 export async function tokenCount(contract: string): Promise<number> {
@@ -200,81 +176,82 @@ export async function tokenCount(contract: string): Promise<number> {
   return toNumber(v);
 }
 
+type Fields = Record<string, unknown>;
+
+function asFields(value: unknown): Fields | null {
+  return value != null && typeof value === "object" && !Array.isArray(value) ? (value as Fields) : null;
+}
+
+/** Everything a collection says about a token, by the names of the standard. */
+async function readTokenFields(contract: string, tokenId: string, owner: string): Promise<Fields | null> {
+  const client = getClient();
+  const record = asFields(await client.getState(contract, "token_data", [tokenId]));
+  if (record) {
+    const [content, likes, proof] = await Promise.all([
+      getContent(contract, tokenId, toNumber(record.chunk_count)),
+      client.getState(contract, "likes", [tokenId]),
+      client.getState(contract, "proofs", [tokenId, owner])
+    ]);
+    return { ...record, content, likes, proof };
+  }
+  // A collection may store its tokens in its own way. This function is part of the standard.
+  return asFields(await simulateWhenFree({
+    sender: "0".repeat(64),
+    contract,
+    function: "token_metadata",
+    kwargs: { token_id: tokenId }
+  }));
+}
+
+function readAttributes(value: unknown): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(asFields(value) ?? {})
+      .filter(([, trait]) => trait != null && typeof trait !== "object")
+      .map(([name, trait]) => [name, String(trait)])
+  );
+}
+
+function readPixelGrid(fields: Fields): PixelGrid | null {
+  if (fields.render_schema !== PIXELGRID_SCHEMA) return null;
+  return {
+    palette: asString(fields.palette),
+    width: toNumber(fields.width),
+    height: toNumber(fields.height),
+    frameCount: toNumber(fields.frame_count),
+    frameDelayMs: toNumber(fields.frame_delay_ms)
+  };
+}
+
 export async function getTokenMetadata(
   contract: string,
   tokenId: string
 ): Promise<TokenMetadata | null> {
-  const client = getClient();
-  const fields = [
-    "name",
-    "description",
-    "mime_type",
-    "encoding",
-    "uri",
-    "content",
-    "creator",
-    "created",
-    "content_hash",
-    "chunk_count",
-    "content_locked",
-    "royalty_receiver",
-    "royalty_bps",
-    "likes",
-    "proof",
-    "render_schema",
-    "palette_id",
-    "width",
-    "height",
-    "frame_count",
-    "frame_delay_ms",
-    "pixel_encoding"
-  ] as const;
-
   const owner = await ownerOf(contract, tokenId);
   if (!owner) return null;
-
-  const results = await Promise.all(
-    fields.map((f) => client.getState(contract, "token_data", [tokenId, f]).catch(() => null))
-  );
-  const map: Record<string, unknown> = {};
-  fields.forEach((f, i) => {
-    map[f] = results[i];
-  });
-
-  const chunkCountValue = toNumber(map.chunk_count);
-  let content =
-    (await getStateString(contract, "token_data", [tokenId, "content"]).catch(() => null)) ??
-    asString(map.content);
-  if (!content && chunkCountValue > 0) {
-    content = await getAllContentChunks(contract, tokenId, chunkCountValue).catch(() => "");
-  }
+  const fields = await readTokenFields(contract, tokenId, owner);
+  if (!fields) return null;
 
   return {
     contract,
     tokenId,
     owner,
-    creator: asString(map.creator),
-    createdAt: maybeDate(map.created),
-    name: asString(map.name, tokenId),
-    description: asString(map.description),
-    mimeType: asString(map.mime_type, "application/octet-stream"),
-    encoding: asString(map.encoding, "utf8"),
-    uri: asString(map.uri),
-    content,
-    contentHash: asString(map.content_hash),
-    chunkCount: chunkCountValue,
-    contentLocked: asBool(map.content_locked),
-    royaltyReceiver: asString(map.royalty_receiver),
-    royaltyBps: toNumber(map.royalty_bps),
-    likes: toNumber(map.likes),
-    proof: asString(map.proof),
-    renderSchema: asString(map.render_schema),
-    paletteId: asString(map.palette_id),
-    width: toNumber(map.width),
-    height: toNumber(map.height),
-    frameCount: toNumber(map.frame_count),
-    frameDelayMs: toNumber(map.frame_delay_ms),
-    pixelEncoding: asString(map.pixel_encoding)
+    creator: asString(fields.creator),
+    createdAt: maybeDate(fields.created),
+    name: asString(fields.name, tokenId),
+    description: asString(fields.description),
+    mimeType: asString(fields.mime_type, "application/octet-stream"),
+    encoding: asString(fields.encoding, "utf8"),
+    uri: asString(fields.uri),
+    content: asString(fields.content),
+    contentHash: asString(fields.content_hash),
+    chunkCount: toNumber(fields.chunk_count),
+    contentLocked: asBool(fields.content_locked),
+    royaltyReceiver: asString(fields.royalty_receiver),
+    royaltyBps: toNumber(fields.royalty_bps),
+    likes: toNumber(fields.likes),
+    proof: asString(fields.proof),
+    attributes: readAttributes(fields.attributes),
+    pixelGrid: readPixelGrid(fields)
   };
 }
 
@@ -282,46 +259,23 @@ export async function getListingInfo(
   contract: string,
   tokenId: string
 ): Promise<ListingInfo | null> {
-  const client = getClient();
-  const [seller, currencyContract, price, reservedFor] = await Promise.all([
-    client.getState(contract, "listings", [tokenId, "seller"]),
-    client.getState(contract, "listings", [tokenId, "currency_contract"]),
-    client.getState(contract, "listings", [tokenId, "price"]),
-    client.getState(contract, "listings", [tokenId, "reserved_for"])
-  ]);
-  const sellerStr = asString(seller);
-  if (!sellerStr) return null;
+  const listing = asFields(await getClient().getState(contract, "listings", [tokenId]));
+  if (!listing) return null;
   return {
-    seller: sellerStr,
-    currencyContract: asString(currencyContract),
-    price: toDecimalString(price),
-    reservedFor: asString(reservedFor)
+    seller: asString(listing.seller),
+    price: toDecimalString(listing.price),
+    reservedFor: asString(listing.reserved_for)
   };
 }
 
-export async function getContentChunk(
-  contract: string,
-  tokenId: string,
-  index: number
-): Promise<string> {
-  const raw = await getStateString(contract, "content_chunks", [tokenId, String(index)]).catch(
-    () => null
+/** The parts of a file, joined. Discovery lists any contract, so its number of parts is not trusted. */
+async function getContent(contract: string, tokenId: string, count: number): Promise<string> {
+  if (count > MAX_PARTS) return "";
+  const client = getClient();
+  const parts = await Promise.all(
+    Array.from({ length: count }, (_, i) => client.getState(contract, "content_chunks", [tokenId, String(i)]))
   );
-  if (raw != null) return raw;
-  const v = await getClient().getState(contract, "content_chunks", [tokenId, String(index)]);
-  return asString(v);
-}
-
-export async function getAllContentChunks(
-  contract: string,
-  tokenId: string,
-  chunkCount: number
-): Promise<string> {
-  if (chunkCount > MAX_CONTENT_CHUNK_COUNT) return "";
-  const chunks = await Promise.all(
-    Array.from({ length: chunkCount }, (_, i) => getContentChunk(contract, tokenId, i))
-  );
-  return chunks.join("");
+  return parts.join("");
 }
 
 export async function isApprovedForAll(
@@ -351,68 +305,66 @@ export async function hasLikedToken(
 
 /* ────────────────────── Writes ────────────────────── */
 
-export async function mint(args: {
+/** What every new token needs, whatever its artwork. */
+interface MintArgs {
   contract: string;
   tokenId: string;
   to: string;
   name: string;
   description?: string;
+  royaltyReceiver?: string;
+  royaltyBps?: number;
+  attributes?: Record<string, string>;
+}
+
+function mintKwargs(args: MintArgs) {
+  return {
+    token_id: args.tokenId,
+    to: args.to,
+    name: args.name,
+    description: args.description ?? "",
+    royalty_receiver: args.royaltyReceiver ?? "",
+    royalty_bps: args.royaltyBps ?? 0,
+    attributes: args.attributes ?? {}
+  };
+}
+
+interface MintFileArgs extends MintArgs {
   mimeType?: string;
   encoding?: string;
   content?: string;
-  contentHash?: string;
   uri?: string;
-  royaltyReceiver?: string;
-  royaltyBps?: number;
-}) {
+}
+
+/** `content` is the first of `chunkCount` parts. */
+export async function mint(args: MintFileArgs & { contentHash?: string; chunkCount?: number }) {
   return sendNftCall({
     contract: args.contract,
     function: "mint",
     kwargs: {
-      token_id: args.tokenId,
-      to: args.to,
-      name: args.name,
-      description: args.description ?? "",
+      ...mintKwargs(args),
       mime_type: args.mimeType ?? "application/json",
       encoding: args.encoding ?? "utf8",
       content: args.content ?? "",
       content_hash: args.contentHash ?? "",
       uri: args.uri ?? "",
-      royalty_receiver: args.royaltyReceiver ?? "",
-      royalty_bps: args.royaltyBps ?? 0
+      chunk_count: args.chunkCount ?? 1
     }
   });
 }
 
-export async function mintChunked(args: {
-  contract: string;
-  tokenId: string;
-  to: string;
-  name: string;
-  description: string;
-  mimeType: string;
-  encoding: string;
-  contentHash: string;
-  chunkCount: number;
-  uri?: string;
-  royaltyReceiver?: string;
-  royaltyBps?: number;
-}) {
+export async function mintPixelGrid(args: MintArgs & PixelGridSpec) {
   return sendNftCall({
     contract: args.contract,
-    function: "mint_chunked",
+    function: "mint_pixel_grid",
     kwargs: {
-      token_id: args.tokenId,
-      to: args.to,
-      name: args.name,
-      description: args.description,
-      mime_type: args.mimeType,
-      encoding: args.encoding,
-      content_hash: args.contentHash,
-      chunk_count: args.chunkCount,
-      uri: args.uri ?? "",
-      royalty_receiver: args.royaltyReceiver ?? "",
-      royalty_bps: args.royaltyBps ?? 0
+      ...mintKwargs(args),
+      palette: args.palette,
+      width: args.width,
+      height: args.height,
+      frame_count: args.frameCount,
+      frame_delay_ms: args.frameDelayMs,
+      pixels: args.pixels
     }
   });
 }
@@ -434,14 +386,6 @@ export async function setContentChunk(args: {
   });
 }
 
-export async function lockContent(contract: string, tokenId: string) {
-  return sendNftCall({
-    contract,
-    function: "lock_content",
-    kwargs: { token_id: tokenId }
-  });
-}
-
 export interface ChunkedMintProgress {
   contract: string;
   tokenId: string;
@@ -449,77 +393,42 @@ export interface ChunkedMintProgress {
   nextIndex: number;
 }
 
-type MintWithContentArgs = Omit<Parameters<typeof mintChunked>[0], "contentHash" | "chunkCount"> & {
-  content: string;
-};
-type ReportChunkedMint = (progress: ChunkedMintProgress | null) => void;
-
-async function assertResumableMint(
-  contract: string, tokenId: string, contentHash: string, chunkCount: number
-): Promise<void> {
-  const client = getClient();
-  const [owner, locked, existingHash, existingCount] = await Promise.all([
-    ownerOf(contract, tokenId),
-    client.getState(contract, "token_data", [tokenId, "content_locked"]),
-    client.getState(contract, "token_data", [tokenId, "content_hash"]),
-    client.getState(contract, "token_data", [tokenId, "chunk_count"])
-  ]);
-  const storedChunkCount = toNumber(existingCount);
-  if (!owner || locked !== false || storedChunkCount <= 0) {
-    throw new Error(`Token ID "${tokenId}" already exists in this collection.`);
-  }
-  if (existingHash !== contentHash || storedChunkCount !== chunkCount) {
-    throw new Error(`Upload the original media to resume minting token "${tokenId}".`);
-  }
-}
-
+/**
+ * Mints a file of any size the contract takes. A large one needs a transaction
+ * per part. When some parts are on the chain already, it sends only the others.
+ */
 export async function mintWithContent(
-  args: MintWithContentArgs,
-  onProgress?: ReportChunkedMint
+  args: MintFileArgs & { content: string },
+  onProgress?: (progress: ChunkedMintProgress | null) => void
 ): Promise<void> {
   const { contract, tokenId, content } = args;
-  const alreadyMinted = await isTokenMinted(contract, tokenId);
-  if (content.length > MAX_INLINE_CONTENT_LENGTH) {
-    return mintChunkedWithContent(args, alreadyMinted, onProgress);
+  const parts = splitIntoParts(content, MAX_PART_BYTES);
+  const chunkCount = parts.length;
+  if (chunkCount > MAX_PARTS) {
+    throw new Error(`This file is too large to store on the chain (${chunkCount} of at most ${MAX_PARTS} parts).`);
   }
-  if (alreadyMinted) {
-    throw new Error(`Token ID "${tokenId}" already exists in this collection.`);
-  }
-  await mint(args);
-}
-
-async function mintChunkedWithContent(
-  args: MintWithContentArgs,
-  alreadyMinted: boolean,
-  onProgress?: ReportChunkedMint
-): Promise<void> {
-  const { contract, tokenId, content } = args;
-  const chunks = splitIntoChunks(content, MAX_CONTENT_CHUNK_LENGTH);
-  const chunkCount = chunks.length;
-  if (chunkCount > MAX_CONTENT_CHUNK_COUNT) {
-    throw new Error(
-      `Media is too large for on-chain chunked storage (${chunkCount}/${MAX_CONTENT_CHUNK_COUNT} chunks).`
-    );
-  }
-  const contentHash = await sha256Hex(content);
+  const contentHash = content && (await sha256Hex(content));
   const client = getClient();
-  if (alreadyMinted) {
-    await assertResumableMint(contract, tokenId, contentHash, chunkCount);
-  } else {
-    await mintChunked({ ...args, contentHash, chunkCount });
-  }
-  for (const [chunkIndex, chunk] of chunks.entries()) {
-    onProgress?.({ contract, tokenId, chunkCount, nextIndex: chunkIndex });
-    const storedChunk = alreadyMinted
-      ? await client.getState(contract, "content_chunks", [tokenId, String(chunkIndex)])
-      : null;
-    if (storedChunk !== chunk) {
-      await setContentChunk({ contract, tokenId, chunkIndex, content: chunk });
+  const existing = asFields(await client.getState(contract, "token_data", [tokenId]));
+  if (existing) {
+    if (existing.content_locked !== false) {
+      throw new Error(`Token ID "${tokenId}" already exists in this collection.`);
+    }
+    if (existing.content_hash !== contentHash || toNumber(existing.chunk_count) !== chunkCount) {
+      throw new Error(`Upload the original media to resume minting token "${tokenId}".`);
     }
   }
-  onProgress?.({ contract, tokenId, chunkCount, nextIndex: chunkCount });
-  await lockContent(contract, tokenId);
-  onProgress?.(null);
+
+  const report = (nextIndex: number) =>
+    chunkCount > 1 && onProgress?.({ contract, tokenId, chunkCount, nextIndex });
+  report(0);
+  if (!existing) await mint({ ...args, content: parts[0], contentHash, chunkCount });
+  for (const [chunkIndex, part] of [...parts.entries()].slice(1)) {
+    if (existing && (await client.getState(contract, "content_chunks", [tokenId, String(chunkIndex)])) === part) continue;
+    report(chunkIndex);
+    await setContentChunk({ contract, tokenId, chunkIndex, content: part });
+  }
+  if (chunkCount > 1) onProgress?.(null);
 }
 
 export async function transfer(contract: string, tokenId: string, to: string) {
@@ -570,7 +479,6 @@ export async function listForSale(args: {
     function: "list_for_sale",
     kwargs: {
       token_id: args.tokenId,
-      currency_contract: NATIVE_CURRENCY,
       price: fixed(args.price),
       reserved_for: args.reservedFor ?? ""
     }
@@ -586,30 +494,25 @@ export async function cancelListing(contract: string, tokenId: string) {
 }
 
 /**
- * Approve the NFT collection contract to spend buyer's currency tokens.
- * Required before calling buy() since the collection pulls funds via transfer_from.
+ * Lets the collection take the price from the buyer, which `buy` needs.
  *
- * The amount must be a decimal string (not `number`) so chain precision is
- * preserved — funnelling it through JS `Number` can round a listing price
- * down and cause the subsequent `buy` to revert from insufficient allowance.
+ * Amounts are decimal strings, never numbers: rounding a price down would
+ * leave too little for the purchase.
  */
-export async function approveCurrency(args: {
-  currencyContract: string;
-  spender: string;
-  amount: string;
-}) {
+async function approvePayment(collection: string, amount: string) {
   return sendNftCall({
-    contract: args.currencyContract,
+    contract: NATIVE_CURRENCY,
     function: "approve",
-    kwargs: { amount: fixed(args.amount), to: args.spender }
+    kwargs: { amount: fixed(amount), to: collection }
   });
 }
 
-export async function buy(contract: string, tokenId: string) {
+/** Fails when the offer no longer has exactly this price. */
+async function buy(contract: string, tokenId: string, price: string) {
   return sendNftCall({
     contract,
     function: "buy",
-    kwargs: { token_id: tokenId }
+    kwargs: { token_id: tokenId, price: fixed(price) }
   });
 }
 
@@ -646,17 +549,12 @@ export type BuyStep = "approve" | "buy";
 export async function approveAndBuy(args: {
   contract: string;
   tokenId: string;
-  currencyContract: string;
   price: string;
 }, onStep?: (step: BuyStep) => void) {
   onStep?.("approve");
-  await approveCurrency({
-    currencyContract: args.currencyContract,
-    spender: args.contract,
-    amount: args.price
-  });
+  await approvePayment(args.contract, args.price);
   onStep?.("buy");
-  return buy(args.contract, args.tokenId);
+  return buy(args.contract, args.tokenId, args.price);
 }
 
 /* ────────────────────── Collection admin (operator only) ─────────────── */
@@ -664,7 +562,7 @@ export async function approveAndBuy(args: {
 export async function changeMetadata(
   contract: string,
   key: string,
-  value: string
+  value: string | boolean
 ) {
   return sendNftCall({
     contract,
@@ -679,116 +577,4 @@ export async function changeOperator(contract: string, newOperator: string) {
     function: "change_operator",
     kwargs: { new_operator: newOperator }
   });
-}
-
-/* ────────────────────── PixelGrid extension ──────────────────────────── */
-
-export async function createPalette(args: {
-  contract: string;
-  paletteId: string;
-  colors: string[];
-  name?: string;
-  locked?: boolean;
-}) {
-  return sendNftCall({
-    contract: args.contract,
-    function: "create_palette",
-    kwargs: {
-      palette_id: args.paletteId,
-      colors: args.colors,
-      name: args.name ?? "",
-      locked: args.locked ?? true
-    }
-  });
-}
-
-export async function lockPalette(contract: string, paletteId: string) {
-  return sendNftCall({
-    contract,
-    function: "lock_palette",
-    kwargs: { palette_id: paletteId }
-  });
-}
-
-export async function mintPixelGrid(args: {
-  contract: string;
-  tokenId: string;
-  to: string;
-  name: string;
-  paletteId: string;
-  width: number;
-  height: number;
-  frameCount: number;
-  frameDelayMs: number;
-  pixels: string;
-  description?: string;
-  royaltyReceiver?: string;
-  royaltyBps?: number;
-}) {
-  return sendNftCall({
-    contract: args.contract,
-    function: "mint_pixel_grid",
-    kwargs: {
-      token_id: args.tokenId,
-      to: args.to,
-      name: args.name,
-      palette_id: args.paletteId,
-      width: args.width,
-      height: args.height,
-      frame_count: args.frameCount,
-      frame_delay_ms: args.frameDelayMs,
-      pixels: args.pixels,
-      description: args.description ?? "",
-      royalty_receiver: args.royaltyReceiver ?? "",
-      royalty_bps: args.royaltyBps ?? 0
-    }
-  });
-}
-
-export async function getPaletteInfo(
-  contract: string,
-  paletteId: string
-): Promise<PaletteInfo | null> {
-  const client = getClient();
-  try {
-    const [size, name, locked, creator, created] = await Promise.all([
-      client.getState(contract, "palettes", [paletteId, "size"]),
-      client.getState(contract, "palettes", [paletteId, "name"]),
-      client.getState(contract, "palettes", [paletteId, "locked"]),
-      client.getState(contract, "palettes", [paletteId, "creator"]),
-      client.getState(contract, "palettes", [paletteId, "created"])
-    ]);
-    const sizeNum = toNumber(size);
-    if (sizeNum <= 0 || sizeNum > MAX_PALETTE_SIZE) return null;
-    return {
-      paletteId,
-      size: sizeNum,
-      name: asString(name),
-      locked: asBool(locked),
-      creator: asString(creator),
-      createdAt: maybeDate(created)
-    };
-  } catch {
-    return null;
-  }
-}
-
-export async function getPaletteColor(
-  contract: string,
-  paletteId: string,
-  index: number
-): Promise<string> {
-  const v = await getClient().getState(contract, "palettes", [paletteId, String(index)]);
-  return asString(v);
-}
-
-export async function getPaletteColors(
-  contract: string,
-  paletteId: string,
-  size: number
-): Promise<string[]> {
-  if (size <= 0) return [];
-  return Promise.all(
-    Array.from({ length: size }, (_, i) => getPaletteColor(contract, paletteId, i))
-  );
 }

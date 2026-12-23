@@ -3,7 +3,7 @@ import { useToasts } from "../hooks/useToasts";
 import { useTransaction } from "../hooks/useTransaction";
 import { useWallet } from "../hooks/useWallet";
 import { compareDecimal, formatPrice } from "../lib/decimal";
-import { currencyLabel, shortAddress } from "../lib/format";
+import { shortAddress } from "../lib/format";
 import { isBuyableBy, saleRole, type SaleRole } from "../lib/market";
 import { cancelListing, getCurrencyBalance, type ListingInfo, type TokenMetadata } from "../lib/nft";
 import { AddressLink } from "./AddressLink";
@@ -68,7 +68,7 @@ function Listed({ role, token, listing, onBuy, onChanged }: {
   return (
     <>
       <p className="text-sm text-muted">{role === "selling" ? "You ask for" : "Price"}</p>
-      <Price amount={listing.price} currency={listing.currencyContract} className="block text-3xl leading-tight" />
+      <Price amount={listing.price} className="block text-3xl leading-tight" />
       {listing.reservedFor && (
         <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm">
           Reserved for <AddressLink address={listing.reservedFor} />
@@ -127,14 +127,13 @@ function BuyButton({ listing, onBuy }: { listing: ListingInfo; onBuy: () => void
     }
     setChecking(true);
     // When the balance cannot be read, let the contract decide.
-    const balance = await getCurrencyBalance(listing.currencyContract, buyer).catch(() => null);
+    const balance = await getCurrencyBalance(buyer).catch(() => null);
     setChecking(false);
     if (balance !== null && compareDecimal(balance, listing.price) < 0) {
-      const currency = currencyLabel(listing.currencyContract);
       push({
         kind: "error",
-        title: `Not enough ${currency}`,
-        message: `The price is ${formatPrice(listing.price)} ${currency}. You have ${formatPrice(balance)}.`
+        title: "Not enough XIAN",
+        message: `The price is ${formatPrice(listing.price)} XIAN. You have ${formatPrice(balance)}.`
       });
       return;
     }

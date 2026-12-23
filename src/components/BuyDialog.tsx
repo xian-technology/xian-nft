@@ -23,7 +23,7 @@ export function BuyDialog({ token, listing, onClose, onChanged }: {
 }) {
   // Kept from the moment the dialog opened: the listing ends when the purchase goes through.
   const [offer, setOffer] = useState(listing);
-  const { currencyContract, price } = offer;
+  const { price } = offer;
   const { busy, run } = useTransaction<"buy">();
   const [step, setStep] = useState<BuyStep | "done" | null>(null);
   const name = token.name || token.tokenId;
@@ -37,7 +37,7 @@ export function BuyDialog({ token, listing, onClose, onChanged }: {
       const change = offerChange(offer, current);
       if (change) throw new Error(change);
       // The exact chain decimal string goes through, never a JS number.
-      await approveAndBuy({ contract, tokenId, currencyContract, price }, setStep);
+      await approveAndBuy({ contract, tokenId, price }, setStep);
     }, { done: "Purchase complete", detail: name, failed: "Purchase failed" });
     setStep(bought ? "done" : null);
     onChanged();
@@ -66,7 +66,7 @@ export function BuyDialog({ token, listing, onClose, onChanged }: {
         <div className="notch size-20 shrink-0 bg-panel [--n:3px]"><TokenMedia token={token} preview /></div>
         <div className="min-w-0">
           <p className="text-sm text-muted">You pay</p>
-          <Price amount={price} currency={currencyContract} className="text-2xl" />
+          <Price amount={price} className="text-2xl" />
         </div>
       </div>
       <p className="mt-5 mb-3 font-semibold">Your wallet asks you twice:</p>

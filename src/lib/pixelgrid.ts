@@ -1,34 +1,25 @@
 /**
  * XSC-0005 PixelGrid extension helpers.
  *
- * The PixelGrid extension stores pixel-art tokens compactly as:
- *   - a palette (list of hex/transparent colors, locked before mint)
- *   - a `pixels` string in `palette-index-64` encoding (one char per pixel,
- *     each char is a palette index into PIXEL_ALPHABET)
- *   - width, height, frame_count, frame_delay_ms
- *
- * Reference: xian-xips/XSC005_non_fungible_token/XSC0005_nft.py
+ * A pixel-art token carries everything needed to draw it:
+ *   - `palette`: eight hex digits per color (red, green, blue, opacity)
+ *   - `pixels`: one character per pixel, whose position in PIXEL_ALPHABET is
+ *     the color's position in the palette
+ *   - width, height, frame count and frame delay
  */
 
-import {
-  PIXEL_ALPHABET,
-  PIXELGRID_SCHEMA
-} from "./constants";
-import { getPaletteColor, getPaletteInfo, type PaletteInfo } from "./nft";
-import { subscribeRpcEpoch } from "./xian";
+import { PIXEL_ALPHABET, PIXELGRID_SCHEMA } from "./constants";
 
-export interface PixelGridSpec {
-  paletteId: string;
+export interface PixelGrid {
+  palette: string;
   width: number;
   height: number;
   frameCount: number;
   frameDelayMs: number;
-  pixels: string;
 }
 
-export interface ResolvedPalette {
-  info: PaletteInfo;
-  colors: string[];
+export interface PixelGridSpec extends PixelGrid {
+  pixels: string;
 }
 
 export interface PixelGridFrame {
@@ -39,14 +30,23 @@ export interface PixelGridFrame {
 const ALPHABET_INDEX = new Map<string, number>();
 for (let i = 0; i < PIXEL_ALPHABET.length; i++) ALPHABET_INDEX.set(PIXEL_ALPHABET[i], i);
 
-/** Maximum encoded pixel data length (`MAX_PIXEL_DATA_LENGTH`). */
-export const MAX_PIXEL_DATA_LENGTH = 8192;
-/** Maximum frame count per token (`MAX_FRAME_COUNT`). */
-export const MAX_FRAME_COUNT = 64;
 /** Maximum frame delay (`MAX_FRAME_DELAY_MS`). */
 export const MAX_FRAME_DELAY_MS = 10000;
-/** Maximum per-axis pixel count (`MAX_PIXEL_DIMENSION`). */
-export const MAX_PIXEL_DIMENSION = 512;
+const TRANSPARENT = "transparent";
+const DIGITS_PER_COLOR = 8;
+
+/** The palette for the editor's colors: `#rrggbb` or "transparent". */
+export function paletteFromColors(colors: string[]): string {
+  return colors.map((color) => (color === TRANSPARENT ? "00000000" : `${color.slice(1).toLowerCase()}ff`)).join("");
+}
+
+/** The CSS colors of a palette. */
+export function paletteColors(palette: string): string[] {
+  return Array.from(
+    { length: Math.floor(palette.length / DIGITS_PER_COLOR) },
+    (_, i) => `#${palette.slice(i * DIGITS_PER_COLOR, (i + 1) * DIGITS_PER_COLOR)}`
+  );
+}
 
 export function paletteIndexFor(char: string): number {
   const idx = ALPHABET_INDEX.get(char);
@@ -97,62 +97,9 @@ export function framesToPixels(frames: PixelGridFrame[]): string {
 
 /**
  * Hash source string used by the contract for `mint_pixel_grid`'s
- * `content_hash`. Mirrors `pixel_grid_hash_source` in the reference
- * contract — keep these in sync.
+ * `content_hash`. Keep the two in sync.
  */
 export function pixelGridHashSource(spec: PixelGridSpec): string {
-  return (
-    PIXELGRID_SCHEMA +
-    ":" +
-    spec.paletteId +
-    ":" +
-    String(spec.width) +
-    ":" +
-    String(spec.height) +
-    ":" +
-    String(spec.frameCount) +
-    ":" +
-    String(spec.frameDelayMs) +
-    ":" +
-    spec.pixels
-  );
-}
-
-/* ───────── Palette loading (cached per RPC epoch) ───────── */
-
-const paletteCache = new Map<string, Promise<ResolvedPalette | null>>();
-subscribeRpcEpoch(() => paletteCache.clear());
-
-function cacheKey(contract: string, paletteId: string) {
-  return `${contract}::${paletteId}`;
-}
-
-export function fetchPalette(
-  contract: string,
-  paletteId: string
-): Promise<ResolvedPalette | null> {
-  const key = cacheKey(contract, paletteId);
-  const cached = paletteCache.get(key);
-  if (cached) return cached;
-  const promise = (async (): Promise<ResolvedPalette | null> => {
-    const info = await getPaletteInfo(contract, paletteId);
-    if (!info) return null;
-    const colors = await Promise.all(
-      Array.from({ length: info.size }, (_, i) => getPaletteColor(contract, paletteId, i))
-    );
-    return { info, colors };
-  })();
-  paletteCache.set(key, promise);
-  promise.catch(() => paletteCache.delete(key));
-  return promise;
-}
-
-/**
- * Normalise a palette color into a CSS-compatible value. Accepts the
- * contract's `#rgb`, `#rrggbb`, `#rrggbbaa`, or the literal "transparent".
- */
-export function paletteColorToCss(color: string): string {
-  if (!color) return "transparent";
-  if (color === "transparent") return "transparent";
-  return color;
+  const { palette, width, height, frameCount, frameDelayMs, pixels } = spec;
+  return [PIXELGRID_SCHEMA, palette, width, height, frameCount, frameDelayMs, pixels].join(":");
 }

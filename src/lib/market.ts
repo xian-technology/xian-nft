@@ -1,7 +1,7 @@
 /** What the marketplace shows: which tokens, in which order, and who can buy them. */
 
 import { compareDecimal, formatPrice } from "./decimal";
-import { currencyLabel, isSameAddress } from "./format";
+import { isSameAddress } from "./format";
 import type { ContractMetadata, ListingInfo } from "./nft";
 import {
   listAllTokenIds,
@@ -32,9 +32,9 @@ export interface TokenView {
 function matches({ token, collection }: ScopedToken, view: TokenView): boolean {
   if (view.forSale && !token.listing) return false;
   if (view.collection && collection.contract !== view.collection) return false;
-  const { tokenId, name, description } = token.metadata;
+  const { tokenId, name, description, attributes } = token.metadata;
   const query = view.query.trim().toLowerCase();
-  return [tokenId, name, description, collection.name].some((text) =>
+  return [tokenId, name, description, collection.name, ...Object.entries(attributes).flat()].some((text) =>
     text.toLowerCase().includes(query)
   );
 }
@@ -123,8 +123,6 @@ export async function loadShowcase(
 /** What changed for the buyer since they saw the offer, or null when it still stands. */
 export function offerChange(seen: ListingInfo, current: ListingInfo | null): string | null {
   if (!current) return "It is no longer for sale.";
-  const [before, now] = [seen, current].map(
-    ({ price, currencyContract }) => `${formatPrice(price)} ${currencyLabel(currencyContract)}`
-  );
+  const [before, now] = [seen, current].map(({ price }) => `${formatPrice(price)} XIAN`);
   return before === now ? null : `The price is now ${now}. It was ${before}.`;
 }

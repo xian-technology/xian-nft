@@ -13,7 +13,7 @@ export function WalletButton() {
 
   const label = wallet.info?.locked ? "Unlock wallet" : "Connect wallet";
   return (
-    <button type="button" className="btn btn-primary btn-sm" onClick={wallet.connect} disabled={wallet.connecting}>
+    <button type="button" className="btn btn-primary btn-sm whitespace-nowrap" onClick={wallet.connect} disabled={wallet.connecting}>
       {wallet.connecting ? <SnekLoader /> : <Wallet size={16} />}
       {wallet.connecting ? "Connecting" : label}
     </button>

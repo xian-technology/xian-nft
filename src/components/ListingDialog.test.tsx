@@ -20,13 +20,13 @@ describe("listing dialog", () => {
     expect(dialog).toMatch(/<button type="submit"[^>]*disabled/);
   });
   it("starts a price change from the exact current terms", () => {
-    const dialog = open({ seller: "a", currencyContract: "currency", price: "42.500000000000000001", reservedFor: FRIEND });
+    const dialog = open({ seller: "a", price: "42.500000000000000001", reservedFor: FRIEND });
     expect(dialog).toContain('value="42.500000000000000001"');
     expect(dialog).toContain(`value="${FRIEND}"`);
     expect(dialog).not.toMatch(/<button type="submit"[^>]*disabled/);
   });
   it("cannot reserve a piece for something that is no address", () => {
-    const dialog = open({ seller: "a", currencyContract: "currency", price: "1", reservedFor: "friend" });
+    const dialog = open({ seller: "a", price: "1", reservedFor: "friend" });
     expect(dialog).toContain("This is not a Xian address");
     expect(dialog).toMatch(/<button type="submit"[^>]*disabled/);
   });

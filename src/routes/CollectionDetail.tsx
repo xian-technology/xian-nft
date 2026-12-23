@@ -83,6 +83,7 @@ function CollectionHeader({ metadata, listed, onChanged }: {
   const [managing, setManaging] = useState(false);
   const website = safeExternalUrl(metadata.website);
   const isOperator = isSameAddress(metadata.operator, account);
+  const canMint = isOperator || metadata.openMinting;
 
   return (
     <header className="mb-10 grid items-start gap-6 border-b border-line pb-10 sm:grid-cols-[auto_minmax(0,1fr)] md:gap-10">
@@ -97,20 +98,21 @@ function CollectionHeader({ metadata, listed, onChanged }: {
             ["Pieces", metadata.tokenCount],
             ["For sale", listed],
             ["Run by", <AddressLink address={metadata.operator} />],
+            ["Who can mint", metadata.openMinting ? "Every artist" : "Only who runs it"],
             ["Contract", <CopyButton value={metadata.contract} label="contract name">{metadata.contract}</CopyButton>]
           ]}
         />
-        {(isOperator || website) && (
+        {(canMint || website) && (
           <div className="flex flex-wrap gap-2 pt-1">
+            {canMint && (
+              <Link to={`/create?collection=${metadata.contract}`} className="btn btn-primary">
+                <Plus size={16} /> Mint into this collection
+              </Link>
+            )}
             {isOperator && (
-              <>
-                <Link to={`/create?collection=${metadata.contract}`} className="btn btn-primary">
-                  <Plus size={16} /> Mint into this collection
-                </Link>
-                <button type="button" className="btn" onClick={() => setManaging(true)}>
-                  <Settings2 size={16} /> Manage
-                </button>
-              </>
+              <button type="button" className="btn" onClick={() => setManaging(true)}>
+                <Settings2 size={16} /> Manage
+              </button>
             )}
             {website && (
               <a href={website} target="_blank" rel="noreferrer" className="btn">

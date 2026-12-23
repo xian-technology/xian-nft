@@ -14,7 +14,7 @@ const OTHER = "b".repeat(64);
 
 const COLLECTIONS: ContractMetadata[] = ["con_one", "con_two"].map((contract) => ({
   contract, standard: "XSC-0005", name: `Name of ${contract}`, symbol: "", description: "", image: "", website: "",
-  operator: contract === "con_two" ? ME : OTHER, tokenCount: 3
+  operator: contract === "con_two" ? ME : OTHER, openMinting: false, tokenCount: 3
 }));
 
 /** What the chain holds for the page under test. */
@@ -37,11 +37,10 @@ function piece(name: string, options: { owner?: string; contract?: string; price
   const { owner = OTHER, contract = "con_one", price, reservedFor = "" } = options;
   const metadata: TokenMetadata = {
     contract, tokenId: name, owner, creator: OTHER, createdAt: null, name, description: "", mimeType: "text/plain",
-    encoding: "utf8", uri: "", content: "", contentHash: "", chunkCount: 0, contentLocked: true, royaltyReceiver: "",
-    royaltyBps: 0, likes: 0, proof: "", renderSchema: "", paletteId: "", width: 0, height: 0, frameCount: 0,
-    frameDelayMs: 0, pixelEncoding: ""
+    encoding: "utf8", uri: "", content: "", contentHash: "", chunkCount: 1, contentLocked: true, royaltyReceiver: "",
+    royaltyBps: 0, likes: 0, proof: "", attributes: {}, pixelGrid: null
   };
-  const listing: ListingInfo | null = price ? { seller: owner, currencyContract: "currency", price, reservedFor } : null;
+  const listing: ListingInfo | null = price ? { seller: owner, price, reservedFor } : null;
   return { token: { metadata, listing }, collection: COLLECTIONS.find((item) => item.contract === contract)! };
 }
 
@@ -141,6 +140,11 @@ describe("create", () => {
     expect(options(open("/create"))).toEqual(["con_one", "con_two"]);
     chain.account = ME;
     expect(options(open("/create"))).toEqual(["con_two"]);
+    COLLECTIONS[0].openMinting = true;
+    expect(options(open("/create"))).toEqual(["con_one", "con_two"]);
+    chain.account = "c".repeat(64);
+    expect(options(open("/create"))).toEqual(["con_one"]);
+    COLLECTIONS[0].openMinting = false;
   });
 });
 
@@ -151,7 +155,7 @@ describe("activity", () => {
         <ActivityFeed
           items={[{
             id: "1", kind: "sale", contract: "con_one", tokenId: "cheap", seller: ME, buyer: OTHER,
-            price: "2.5", currencyContract: "currency"
+            price: "2.5"
           }]}
         />
       </MemoryRouter>

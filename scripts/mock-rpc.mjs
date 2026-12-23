@@ -7,7 +7,7 @@ const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || "127.0.0.1";
 
 const STANDARD = "XSC-0005";
-const PIXELGRID_SCHEMA = "xian.pixelgrid.v1";
+const PIXELGRID_SCHEMA = "xian.pixelgrid.v2";
 const PIXELGRID_MIME = "application/x.xian.pixelgrid";
 const PIXELGRID_ENCODING = "palette-index-64";
 
@@ -18,12 +18,11 @@ function sha256Hex(value) {
 // Mirror the contract's pixel-grid hash domain so the website's content-hash
 // verification badge reads "verified" against mock data too.
 function contentHashFor(token) {
-  if (token.contentHash) return token.contentHash;
   if (!token.content) return "";
-  if (token.renderSchema === PIXELGRID_SCHEMA) {
+  if (token.palette) {
     const source = [
       PIXELGRID_SCHEMA,
-      token.paletteId,
+      token.palette,
       String(token.width),
       String(token.height),
       String(token.frameCount),
@@ -38,8 +37,8 @@ function contentHashFor(token) {
 // The "operator/deployer" identity used across the seeded collections.
 // Override it with your real connected wallet address so the mock's sample
 // collections show up as ones YOU operate — otherwise the Create / Pixel-grid
-// gating (which mirrors the contract's require_operator check) can never match
-// a browser wallet, and you'll see "No registered operator match for …".
+// gating (which mirrors who the contract lets mint) can never match
+// a browser wallet. Only "Arcade Pixels" is open to everyone.
 //   MOCK_OPERATOR=<your 64-char address> npm run mock:rpc
 const DEFAULT_OPERATOR = "e".repeat(64);
 
@@ -93,6 +92,11 @@ function px(rows) {
   return rows.join("");
 }
 
+/** Transparent first, then the given colors, as the contract stores them. */
+function palette(...colors) {
+  return ["00000000", ...colors.map((color) => `${color}ff`)].join("");
+}
+
 const collections = [
   {
     contract: "con_pixel_sneks",
@@ -102,15 +106,6 @@ const collections = [
     image: dataSvg("PixelSnek", "Genesis collection", "#080411", "#f5f3ff", "#7c3aed"),
     website: "https://xian.org",
     operator: OPERATOR,
-    palettes: {
-      snek: {
-        name: "Snek neon",
-        locked: true,
-        creator: OPERATOR,
-        created: "2026-06-04T09:20:00Z",
-        colors: ["transparent", "#111827", "#22c55e", "#84cc16", "#facc15", "#f8fafc"]
-      }
-    },
     tokens: [
       {
         tokenId: "snek-001",
@@ -127,7 +122,6 @@ const collections = [
         likes: 18,
         listing: {
           seller: ALICE,
-          currencyContract: "currency",
           price: "42.500000000000000001",
           reservedFor: ""
         }
@@ -138,7 +132,7 @@ const collections = [
         creator: OPERATOR,
         created: "2026-06-04T09:28:00Z",
         name: "Garden Blink",
-        description: "Animated 8x8 PixelGrid token with two frames and a locked on-chain palette.",
+        description: "Animated 8x8 PixelGrid token with two frames.",
         mimeType: PIXELGRID_MIME,
         encoding: PIXELGRID_ENCODING,
         content: px([
@@ -159,13 +153,12 @@ const collections = [
           "00033000",
           "00000000"
         ]),
-        renderSchema: PIXELGRID_SCHEMA,
-        paletteId: "snek",
+        palette: palette("111827", "22c55e", "84cc16", "facc15", "f8fafc"),
+        attributes: { Species: "Garden snek", Mood: "Sleepy", Frames: "2" },
         width: 8,
         height: 8,
         frameCount: 2,
         frameDelayMs: 420,
-        pixelEncoding: PIXELGRID_ENCODING,
         royaltyReceiver: OPERATOR,
         royaltyBps: 750,
         likes: 24
@@ -185,7 +178,6 @@ const collections = [
         likes: 7,
         listing: {
           seller: CARA,
-          currencyContract: "currency",
           price: "1000000.000000001",
           reservedFor: ""
         }
@@ -200,7 +192,6 @@ const collections = [
     image: dataSvg("Gallery", "On-chain studies", "#06131f", "#f8fafc", "#0ea5e9"),
     website: "https://xian.org",
     operator: DEX,
-    palettes: {},
     tokens: [
       {
         tokenId: "study-blue",
@@ -217,7 +208,6 @@ const collections = [
         likes: 14,
         listing: {
           seller: DEX,
-          currencyContract: "currency",
           price: "8.75",
           reservedFor: ""
         }
@@ -267,15 +257,7 @@ const collections = [
     image: dataSvg("Arcade", "Pixel test set", "#120f06", "#fffbeb", "#f97316"),
     website: "https://xian.org",
     operator: OPERATOR,
-    palettes: {
-      arcade: {
-        name: "Arcade cabinet",
-        locked: true,
-        creator: OPERATOR,
-        created: "2026-06-04T10:25:00Z",
-        colors: ["transparent", "#020617", "#ef4444", "#f59e0b", "#22c55e", "#38bdf8"]
-      }
-    },
+    openMinting: true,
     tokens: [
       {
         tokenId: "ship-01",
@@ -296,19 +278,17 @@ const collections = [
           "02000020",
           "00000000"
         ]),
-        renderSchema: PIXELGRID_SCHEMA,
-        paletteId: "arcade",
+        palette: palette("020617", "ef4444", "f59e0b", "22c55e", "38bdf8"),
+        attributes: { Class: "Fighter", Hull: "Blue" },
         width: 8,
         height: 8,
         frameCount: 1,
         frameDelayMs: 0,
-        pixelEncoding: PIXELGRID_ENCODING,
         royaltyReceiver: OPERATOR,
         royaltyBps: 400,
         likes: 11,
         listing: {
           seller: CARA,
-          currencyContract: "currency",
           price: "15",
           reservedFor: ""
         }
@@ -328,7 +308,6 @@ const collections = [
         likes: 9,
         listing: {
           seller: BOB,
-          currencyContract: "currency",
           price: "64.125",
           reservedFor: ALICE
         }
@@ -354,7 +333,6 @@ function buildEvents() {
         events.push(event(collection.contract, "TokenListed", height++, {
           token_id: token.tokenId,
           seller: token.listing.seller,
-          currency_contract: token.listing.currencyContract,
           price: token.listing.price,
           reserved_for: token.listing.reservedFor
         }));
@@ -373,7 +351,6 @@ function buildEvents() {
     token_id: "snek-002",
     seller: ALICE,
     buyer: BOB,
-    currency_contract: "currency",
     price: "24.25",
     royalty_amount: "1.81875"
   }));
@@ -393,32 +370,30 @@ function event(contract, name, blockHeight, data) {
   };
 }
 
-function tokenField(token, field, collection) {
-  const base = {
+function tokenRecord(token, collection) {
+  return {
     name: token.name,
     description: token.description,
     mime_type: token.mimeType,
     encoding: token.encoding,
-    uri: token.uri || "",
-    content: token.content || "",
-    creator: token.creator,
-    created: token.created,
+    uri: "",
     content_hash: contentHashFor(token),
-    chunk_count: 0,
-    content_locked: "true",
+    chunk_count: 1,
+    content_locked: true,
     royalty_receiver: token.royaltyReceiver || collection.operator,
     royalty_bps: token.royaltyBps || 0,
-    likes: token.likes || 0,
-    proof: token.proof || "",
-    render_schema: token.renderSchema || "",
-    palette_id: token.paletteId || "",
-    width: token.width || 0,
-    height: token.height || 0,
-    frame_count: token.frameCount || 0,
-    frame_delay_ms: token.frameDelayMs || 0,
-    pixel_encoding: token.pixelEncoding || ""
+    attributes: token.attributes || {},
+    creator: token.creator,
+    created: token.created,
+    ...(token.palette && {
+      render_schema: PIXELGRID_SCHEMA,
+      palette: token.palette,
+      width: token.width,
+      height: token.height,
+      frame_count: token.frameCount,
+      frame_delay_ms: token.frameDelayMs
+    })
   };
-  return base[field] ?? null;
 }
 
 function stateValue(key) {
@@ -429,12 +404,12 @@ function stateValue(key) {
   const rest = key.slice(dot + 1);
   const [variable, ...keys] = rest.split(":");
   // Everyone can afford most of the seeded listings.
-  if (contractName === "currency" && variable === "balances") return "1000";
+  if (contractName === "currency" && variable === "balances") return 1000;
 
   const collection = collectionByContract.get(contractName);
   if (!collection) return null;
 
-  if (variable === "token_count") return String(collection.tokens.length);
+  if (variable === "token_count") return collection.tokens.length;
 
   if (variable === "metadata") {
     const values = {
@@ -444,52 +419,27 @@ function stateValue(key) {
       collection_description: collection.description,
       collection_image: collection.image,
       collection_website: collection.website,
-      operator: collection.operator
+      operator: collection.operator,
+      open_minting: collection.openMinting ?? null
     };
     return values[keys[0]] ?? null;
   }
 
-  if (variable === "owners") {
-    return collection.tokens.find((token) => token.tokenId === keys[0])?.owner || null;
-  }
+  const token = collection.tokens.find((item) => item.tokenId === keys[0]);
+  if (variable === "owners") return token?.owner || null;
 
   if (variable === "balances") {
-    return String(collection.tokens.filter((token) => token.owner === keys[0]).length);
+    return collection.tokens.filter((token) => token.owner === keys[0]).length;
   }
 
-  if (variable === "token_data") {
-    const token = collection.tokens.find((item) => item.tokenId === keys[0]);
-    return token ? tokenField(token, keys[1], collection) : null;
-  }
-
+  if (variable === "token_data") return token ? tokenRecord(token, collection) : null;
+  if (variable === "content_chunks") return token?.content || null;
+  if (variable === "likes" && keys.length === 1) return token?.likes ?? null;
   if (variable === "listings") {
-    const token = collection.tokens.find((item) => item.tokenId === keys[0]);
-    const listing = token?.listing;
-    const values = {
-      seller: listing?.seller || "",
-      currency_contract: listing?.currencyContract || "",
-      price: listing?.price || "0",
-      reserved_for: listing?.reservedFor || ""
-    };
-    return values[keys[1]] ?? null;
+    return token?.listing
+      ? { seller: token.listing.seller, price: token.listing.price, reserved_for: token.listing.reservedFor }
+      : null;
   }
-
-  if (variable === "palettes") {
-    const palette = collection.palettes[keys[0]];
-    if (!palette) return null;
-    if (keys[1] === "size") return String(palette.colors.length);
-    if (keys[1] === "name") return palette.name;
-    if (keys[1] === "locked") return String(palette.locked);
-    if (keys[1] === "creator") return palette.creator;
-    if (keys[1] === "created") return palette.created;
-    const index = Number(keys[1]);
-    return Number.isInteger(index) ? palette.colors[index] : null;
-  }
-
-  if (variable === "approvals") return "";
-  if (variable === "operator_approvals") return "false";
-  if (variable === "likes") return "false";
-  if (variable === "content_chunks") return "";
 
   return null;
 }
@@ -526,24 +476,27 @@ function queryPath(url) {
   }
 }
 
-function abciPayload(value) {
+function abciPayload(value, info) {
   return {
     jsonrpc: "2.0",
     id: "",
     result: {
       response: {
         code: 0,
+        info,
         value: value == null ? "AA==" : Buffer.from(String(value), "utf8").toString("base64")
       }
     }
   };
 }
 
+/** Contract state with its type, the way a node answers. */
 function statePayload(value) {
-  if (typeof value === "string") {
-    return abciPayload(JSON.stringify(value));
-  }
-  return abciPayload(value);
+  if (value == null) return abciPayload(null);
+  if (typeof value === "boolean") return abciPayload(value ? "True" : "False", "bool");
+  if (typeof value === "number") return abciPayload(value, "int");
+  if (typeof value === "object") return abciPayload(JSON.stringify(value), "dict");
+  return abciPayload(value, "str");
 }
 
 function jsonPayload(value) {

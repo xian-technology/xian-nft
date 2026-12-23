@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import { FileQuestion } from "lucide-react";
 import { fallbackDataUrl, resolveMedia, type MediaInput } from "../lib/content";
-import { PIXELGRID_SCHEMA } from "../lib/constants";
 import type { TokenMetadata } from "../lib/nft";
 import { PixelGridCanvas } from "./PixelGridCanvas";
 
@@ -11,7 +10,7 @@ export function TokenMedia({ token, preview }: {
   /** In lists: videos play silently and without controls. */
   preview?: boolean;
 }) {
-  if (isPixelGrid(token)) return <PixelGridCanvas token={token} />;
+  if (token.pixelGrid) return <PixelGridCanvas token={token} grid={token.pixelGrid} />;
   return (
     <Media
       media={token}
@@ -22,13 +21,9 @@ export function TokenMedia({ token, preview }: {
   );
 }
 
-function isPixelGrid(token: TokenMetadata): boolean {
-  return token.renderSchema === PIXELGRID_SCHEMA && token.content !== "";
-}
-
 /** Sound, video and long texts need the pointer, so they must not tilt. */
 export function isStillArt(token: TokenMetadata): boolean {
-  if (isPixelGrid(token)) return true;
+  if (token.pixelGrid) return true;
   const { kind, url } = resolveMedia(token);
   return kind === "image" || !url;
 }

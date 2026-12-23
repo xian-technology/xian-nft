@@ -8,17 +8,17 @@ const BOB = "b".repeat(64);
 
 function item(id: string, extra: {
   price?: string; reservedFor?: string; likes?: number; day?: number; contract?: string;
-  name?: string; description?: string; collectionName?: string;
+  name?: string; description?: string; collectionName?: string; attributes?: Record<string, string>;
 } = {}): ScopedToken {
   const contract = extra.contract ?? "con_art";
   const listing: ListingInfo | null = extra.price == null ? null : {
-    seller: BOB, currencyContract: "currency", price: extra.price, reservedFor: extra.reservedFor ?? ""
+    seller: BOB, price: extra.price, reservedFor: extra.reservedFor ?? ""
   };
   return {
     token: {
       metadata: {
         contract, tokenId: id, name: extra.name ?? id, description: extra.description ?? "",
-        likes: extra.likes ?? 0,
+        likes: extra.likes ?? 0, attributes: extra.attributes ?? {},
         createdAt: extra.day == null ? null : new Date(Date.UTC(2026, 0, extra.day))
       } as TokenMetadata,
       listing
@@ -52,6 +52,12 @@ describe("arrangeTokens", () => {
     ];
     expect(ids(arrangeTokens(items, view({ sort: "price-asc" })))).toEqual(["less", "more", "ten", "unlisted"]);
     expect(ids(arrangeTokens(items, view({ sort: "price-desc" })))).toEqual(["ten", "more", "less", "unlisted"]);
+  });
+
+  it("finds pieces by an attribute's name or value", () => {
+    const items = [item("a", { attributes: { Eyes: "Laser" } }), item("b", { attributes: { Hat: "None" } })];
+    expect(ids(arrangeTokens(items, view({ query: "laser" })))).toEqual(["a"]);
+    expect(ids(arrangeTokens(items, view({ query: "hat" })))).toEqual(["b"]);
   });
 
   it("filters by sale state and collection", () => {
@@ -105,15 +111,14 @@ describe("saleRole", () => {
 
 describe("offerChange", () => {
   const offer = (extra: Partial<ListingInfo> = {}): ListingInfo =>
-    ({ seller: ALICE, currencyContract: "currency", price: "20", reservedFor: "", ...extra });
+    ({ seller: ALICE, price: "20", reservedFor: "", ...extra });
 
   it("lets the purchase go on while the offer is what the buyer saw", () => {
     expect(offerChange(offer(), offer({ price: "20.0" }))).toBeNull();
   });
   it.each([
     ["ended", null, "It is no longer for sale."],
-    ["got a new price", offer({ price: "30.5" }), "The price is now 30.5 XIAN. It was 20 XIAN."],
-    ["got another currency", offer({ currencyContract: "con_usd" }), "The price is now 20 con_usd. It was 20 XIAN."]
+    ["got a new price", offer({ price: "30.5" }), "The price is now 30.5 XIAN. It was 20 XIAN."]
   ])("explains an offer that %s", (_, current, message) => {
     expect(offerChange(offer(), current)).toBe(message);
   });

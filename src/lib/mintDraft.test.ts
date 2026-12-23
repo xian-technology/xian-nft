@@ -14,8 +14,13 @@ describe("resolveDraft", () => {
       description: "",
       to: ALICE,
       royaltyReceiver: ALICE,
-      royaltyBps: 500
+      royaltyBps: 500,
+      attributes: {}
     });
+  });
+  it("collects the filled-in attributes without outer spaces", () => {
+    const attributes: [string, string][] = [[" Eyes ", " Laser "], ["", ""], ["Hat", "None"]];
+    expect(resolveDraft({ ...EMPTY_DRAFT, attributes }, defaults).attributes).toEqual({ Eyes: "Laser", Hat: "None" });
   });
   it("keeps what the creator typed, without outer spaces in addresses", () => {
     const draft = {
@@ -44,6 +49,16 @@ describe("draftProblem", () => {
     expect(problem({ to: "bob" })).toBe("The first owner is not a Xian address.");
     expect(problem({ royaltyReceiver: "carol" })).toBe("The royalty receiver is not a Xian address.");
     expect(problem({ tokenId: "a.b" })).toContain("Token IDs cannot contain");
+  });
+  it.each<[string, [string, string][], string | null]>([
+    ["accepts complete attributes and empty rows", [["Eyes", "Laser"], [" ", ""]], null],
+    ["asks for a missing value", [["Eyes", " "]], "Give the attribute \"Eyes\" a value, or remove it."],
+    ["asks for a missing name", [["", "Laser"]], "Name the attribute with the value \"Laser\", or remove it."],
+    ["names an attribute that is there twice", [["Eyes", "Laser"], ["Eyes ", "Blue"]], "There are two attributes called \"Eyes\"."],
+    ["accepts 2,000 characters", [["Eyes", "x".repeat(1996)]], null],
+    ["refuses more than the contract takes", [["Eyes", "x".repeat(1997)]], "The attributes are too long. Together they can have at most 2,000 characters."]
+  ])("%s", (_label, attributes, expected) => {
+    expect(problem({ attributes })).toBe(expected);
   });
   it("stays quiet about the token ID until there is a name", () => {
     expect(problem({ name: "" })).toBeNull();

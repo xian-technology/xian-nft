@@ -18,8 +18,8 @@ export function TokenFilters({ query, onQuery, sort, onSort, children }: {
         <input
           type="search"
           className="control pl-11"
-          aria-label="Search by name or token ID"
-          placeholder="Search by name or token ID"
+          aria-label="Search by name or attribute"
+          placeholder="Search by name or attribute"
           value={query}
           onChange={(event) => onQuery(event.target.value)}
         />

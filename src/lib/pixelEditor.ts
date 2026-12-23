@@ -1,6 +1,6 @@
 /** The drawing behind the pixel editor, and everything that can be done to it. */
 
-import { MAX_PIXEL_DATA_LENGTH, type PixelGridFrame } from "./pixelgrid";
+import type { PixelGridFrame } from "./pixelgrid";
 
 /**
  * Every frame has `width * height` palette indices, row by row, and every
@@ -18,13 +18,9 @@ export interface Drawing {
 export const BACKGROUND = 0;
 
 /** Larger grids are valid on-chain but too fine to paint by hand. */
-export const MAX_EDITOR_SIZE = 32;
-const MAX_EDITOR_FRAMES = 12;
-
-/** Frames that still fit the contract's limit on pixels per token. */
-export function maxFrames(width: number, height: number): number {
-  return Math.min(MAX_EDITOR_FRAMES, Math.floor(MAX_PIXEL_DATA_LENGTH / (width * height)));
-}
+export const MAX_EDITOR_SIZE = 64;
+/** A drawing of the largest size with this many frames still fits one transaction. */
+export const MAX_EDITOR_FRAMES = 24;
 
 function blankFrame(width: number, height: number): PixelGridFrame {
   return { indices: new Array<number>(width * height).fill(BACKGROUND) };

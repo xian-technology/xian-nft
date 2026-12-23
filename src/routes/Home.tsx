@@ -136,7 +136,7 @@ function Spotlight({ picks }: { picks: ScopedToken[] | null }) {
             <p className="truncate font-bold">{item.token.metadata.name}</p>
             <p className="text-[0.9375rem]">
               {item.token.listing ? (
-                <Price amount={item.token.listing.price} currency={item.token.listing.currencyContract} />
+                <Price amount={item.token.listing.price} />
               ) : (
                 <span className="text-muted">{item.collection.name}</span>
               )}

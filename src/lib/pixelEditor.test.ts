@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { MAX_PART_BYTES } from "./constants";
 import {
-  addFrame, cellsBetween, clearFrame, fillArea, isBlank, maxFrames, newDrawing, paint,
+  addFrame, cellsBetween, clearFrame, fillArea, isBlank, MAX_EDITOR_FRAMES, MAX_EDITOR_SIZE, newDrawing, paint,
   removeColor, removeFrame, replaceColors, resize, type Drawing
 } from "./pixelEditor";
 
@@ -98,12 +99,8 @@ describe("cellsBetween", () => {
   });
 });
 
-describe("maxFrames", () => {
-  it("allows the editor's limit on small grids", () => {
-    expect(maxFrames(8, 8)).toBe(12);
-  });
-  it("stays within the contract's 8192 pixels on large grids", () => {
-    expect(maxFrames(32, 32)).toBe(8);
-    expect(maxFrames(32, 24)).toBe(10);
+describe("editor limits", () => {
+  it("never outgrow what one transaction can store", () => {
+    expect(MAX_EDITOR_SIZE ** 2 * MAX_EDITOR_FRAMES).toBeLessThanOrEqual(MAX_PART_BYTES);
   });
 });
