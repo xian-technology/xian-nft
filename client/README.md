@@ -51,8 +51,8 @@ print(minted.token_id, minted.tx_hash)
 
 ## Which images work
 
-- PNG, GIF, WebP and other lossless files with at most 64 colors. Photos and JPEG
-  files have far more; reduce the colors in your drawing program first.
+- PNG, GIF and lossless WebP files with at most 64 colors. Photos have far more;
+  reduce the colors in your drawing program first.
 - Up to 512 pixels per side and 100,000 pixels in all frames together.
 - An enlarged export, such as 16x16 art saved at 512x512, is stored at its real size.
   It looks the same on the site and costs far less.

@@ -78,10 +78,24 @@ def test_an_animation_has_one_delay(tmp_path):
     assert PixelArt.from_image(path, frame_delay_ms=200).frame_delay_ms == 200
 
 
-@pytest.mark.parametrize("suffix", ["png", "tiff"])  # TIFF does not know delays.
-def test_an_animation_without_a_delay_needs_one(tmp_path, suffix):
-    path = animation(tmp_path / f"art.{suffix}", 0, 0, 0)
+def test_an_animation_without_a_delay_needs_one(tmp_path):
+    path = animation(tmp_path / "art.png", 0, 0, 0)
     with pytest.raises(ValueError, match="frame delay"):
+        PixelArt.from_image(path)
+
+
+def test_an_animation_that_names_no_delay_needs_one(tmp_path):
+    path = tmp_path / "art.gif"
+    CORNER.save(path, save_all=True, append_images=[CORNER.rotate(180)])
+    with pytest.raises(ValueError, match="frame delay"):
+        PixelArt.from_image(path)
+
+
+@pytest.mark.parametrize("suffix", ["tiff", "bmp", "pdf"])
+def test_opens_only_the_formats_it_promises(tmp_path, suffix):
+    path = tmp_path / f"art.{suffix}"
+    CORNER.convert("RGB").save(path)
+    with pytest.raises(OSError, match="cannot identify image file"):
         PixelArt.from_image(path)
 
 

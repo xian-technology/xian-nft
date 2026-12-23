@@ -9,6 +9,7 @@ from pathlib import Path
 from PIL import Image, ImageSequence
 
 PIXEL_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-"
+FILE_FORMATS = ("PNG", "GIF", "WEBP")
 # What `mint_pixel_grid` accepts. Checked here too, before a large picture is read.
 MAX_SIDE = 512
 MAX_FRAMES = 64
@@ -35,7 +36,7 @@ class PixelArt:
         `frame_delay_ms` replaces the delay of an animation. A still picture has none.
         """
         if not isinstance(source, Image.Image):
-            with Image.open(source) as image:
+            with Image.open(source, formats=FILE_FORMATS) as image:
                 return cls.from_image(image, frame_delay_ms)
 
         frame_count = getattr(source, "n_frames", 1)
@@ -101,7 +102,7 @@ def _indexed(frames: list[Image.Image]) -> tuple[str, str]:
     if len(palette) > len(PIXEL_ALPHABET):
         raise ValueError(
             f"The artwork has {len(palette):,} colors. Pixel art can have at most "
-            f"{len(PIXEL_ALPHABET)}. Photos and JPEG files have far more."
+            f"{len(PIXEL_ALPHABET)}. Photos have far more."
         )
     characters = dict(zip(palette, PIXEL_ALPHABET))
     return "".join(palette), "".join(characters[color] for color in colors)
