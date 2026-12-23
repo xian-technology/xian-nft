@@ -159,6 +159,8 @@ describe("NFT transaction helpers", () => {
     await expect(mintWithContent({ ...mediaMint, content: "a".repeat(10 * MAX_PART_BYTES + 1) }))
       .rejects.toThrow("too large");
     expect(sendCall).not.toHaveBeenCalled();
+    await mintWithContent({ ...mediaMint, content: "a".repeat(10 * MAX_PART_BYTES) });
+    expect(sendCall).toHaveBeenCalledTimes(10);
   });
 
   it("does not start a mint when the node cannot check the token ID", async () => {

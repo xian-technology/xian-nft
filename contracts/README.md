@@ -25,6 +25,9 @@ This folder contains the on-chain contract surface of the NFT product.
   chi here) and 5 chi for every function call, `len()` included. Prefer one check
   of a whole text over a helper per item, and leave out what clients can read
   from state.
+- The chain also charges every transaction at least 1 chi per 8 bytes. That rule
+  decides the price of large files: a full part of 100,000 characters costs about
+  12,600 chi, while 16x16 pixel art costs about 950.
 
 ## Standard Surface
 

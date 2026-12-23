@@ -64,7 +64,7 @@ export function OperatorPanel({ metadata, onClose, onChanged }: {
     return (
       <ConfirmDialog
         title="Hand over this collection?"
-        description={`${target} will run it from now on. You can no longer mint into it or change it, and only the new operator can give it back.`}
+        description={`${target} will run it from now on. You can no longer change it, and only the new operator can give it back.`}
         action="Hand over"
         busy={busy !== null}
         onConfirm={handOver}
@@ -104,19 +104,12 @@ export function OperatorPanel({ metadata, onClose, onChanged }: {
           );
         })}
       </div>
-      <div className="mt-7 flex items-center justify-between gap-4 border-t border-line pt-6">
-        <div>
-          <p className="font-semibold">{metadata.openMinting ? "Every artist can mint here" : "Only you can mint here"}</p>
-          <p className="text-sm text-muted">
-            {metadata.openMinting
-              ? "New pieces name the artist as their creator. You cannot remove them."
-              : "Open it to let other artists mint their own pieces into this collection."}
-          </p>
-        </div>
-        <button type="button" className="btn" disabled={busy !== null} onClick={() => setOpenMinting(!metadata.openMinting)}>
-          {busy === "minting" && <SnekLoader />} {metadata.openMinting ? "Close" : "Open"}
-        </button>
-      </div>
+      <MintingAccess
+        open={metadata.openMinting}
+        disabled={busy !== null}
+        saving={busy === "minting"}
+        onChange={setOpenMinting}
+      />
       <form
         className="mt-7 space-y-3 border-t border-line pt-6"
         onSubmit={(event) => {
@@ -128,5 +121,27 @@ export function OperatorPanel({ metadata, onClose, onChanged }: {
         <button type="submit" className="btn" disabled={busy !== null || !target}>Hand over</button>
       </form>
     </Dialog>
+  );
+}
+
+function MintingAccess({ open, disabled, saving, onChange }: {
+  open: boolean;
+  disabled: boolean;
+  saving: boolean;
+  onChange: (open: boolean) => void;
+}) {
+  const [title, text, action] = open
+    ? ["Every artist can mint here", "New pieces name the artist as their creator. You cannot remove them.", "Close"]
+    : ["Only you can mint here", "Open it to let other artists mint their own pieces into this collection.", "Open"];
+  return (
+    <div className="mt-7 flex items-center justify-between gap-4 border-t border-line pt-6">
+      <div>
+        <p className="font-semibold">{title}</p>
+        <p className="text-sm text-muted">{text}</p>
+      </div>
+      <button type="button" className="btn" disabled={disabled} onClick={() => onChange(!open)}>
+        {saving && <SnekLoader />} {action}
+      </button>
+    </div>
   );
 }

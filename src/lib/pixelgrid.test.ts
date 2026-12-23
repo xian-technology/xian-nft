@@ -65,6 +65,8 @@ describe("pixelgrid helpers", () => {
 
   it("paletteIndexFor rejects out-of-alphabet characters", () => {
     expect(() => paletteIndexFor("!")).toThrow();
+    expect(() => indexToChar(PIXEL_ALPHABET.length)).toThrow();
+    expect(() => indexToChar(-1)).toThrow();
   });
 
   it("writes the editor's colors as a palette and reads them back for the canvas", () => {
