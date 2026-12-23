@@ -9,10 +9,8 @@ says who can mint.
 
 ## From the command line
 
-Until the package is published, install it from a checkout of `xian-nft`:
-
 ```bash
-uv tool install ./client
+uv tool install xian-tech-nft
 ```
 
 Put the key of your account into the environment, not on the command line:
@@ -31,6 +29,10 @@ A mint the collection refuses is not sent and costs nothing. A 16x16 piece costs
 about 950 chi.
 
 ## From Python
+
+```bash
+uv add xian-tech-nft
+```
 
 ```python
 from xian_nft import PixelArt, mint

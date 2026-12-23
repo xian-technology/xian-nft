@@ -744,13 +744,13 @@ version = "0.1.0"
 source = { editable = "client" }
 dependencies = [
     { name = "pillow" },
-    { name = "xian-tech-py" },
+    { name = "xian-tech-py", extra = ["hybrid"] },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "pillow", specifier = ">=13,<14" },
-    { name = "xian-tech-py", specifier = ">=0.8.0,<0.9" },
+    { name = "xian-tech-py", extras = ["hybrid"], specifier = ">=0.8.0,<0.9" },
 ]
 
 [[package]]

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 
+from cryptography.exceptions import InvalidTag
 from xian_py.models import TransactionReceipt, TransactionSubmission
 from xian_py.signers import load_signing_wallet
 
@@ -17,13 +18,16 @@ def wallet_from_environment():
             "No key to sign with. Set XIAN_WALLET_PRIVATE_KEY, or XIAN_ACTIVE_BACKUP_FILE "
             "and XIAN_BACKUP_PASSWORD."
         )
-    return load_signing_wallet(
-        private_key=key,
-        active_backup_file=backup,
-        policy_version=os.environ.get("XIAN_ACCOUNT_POLICY_VERSION") if backup else None,
-        backup_password=os.environ.get("XIAN_BACKUP_PASSWORD") if backup else None,
-        chain_id=os.environ.get("XIAN_CHAIN_ID"),
-    )
+    try:
+        return load_signing_wallet(
+            private_key=key,
+            active_backup_file=backup,
+            policy_version=os.environ.get("XIAN_ACCOUNT_POLICY_VERSION") if backup else None,
+            backup_password=os.environ.get("XIAN_BACKUP_PASSWORD") if backup else None,
+            chain_id=os.environ.get("XIAN_CHAIN_ID"),
+        )
+    except InvalidTag as error:
+        raise ValueError("The backup password is wrong, or the file is damaged.") from error
 
 
 def require_success(submission: TransactionSubmission, action: str) -> TransactionReceipt:

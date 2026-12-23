@@ -8,6 +8,7 @@ from PIL import Image
 from xian_nft import PixelArt, cli, mint, suggest_token_id
 from xian_py import Wallet
 from xian_py.exception import SimulationError
+from xian_py.hybrid import AccountTransitionDraft
 from xian_py.models import TransactionReceipt, TransactionSubmission
 
 COLLECTION = "con_xsc005_nft"
@@ -195,3 +196,14 @@ def test_command_asks_for_a_key(command, art):
 def test_command_needs_a_name(command, art):
     with pytest.raises(SystemExit, match="2"):
         command(art)
+
+
+def test_command_explains_a_wrong_backup_password(command, art, tmp_path, monkeypatch):
+    backup = tmp_path / "active.json"
+    draft = AccountTransitionDraft("local-test", Wallet().public_key, 0)
+    backup.write_text(draft.export_backup("active", "the right password"))
+    monkeypatch.setenv("XIAN_ACTIVE_BACKUP_FILE", str(backup))
+    monkeypatch.setenv("XIAN_BACKUP_PASSWORD", "a wrong password")
+    code, output, _ = command(art, "--name", "Snek", key="")
+    assert code == 1
+    assert "password is wrong" in output.err
