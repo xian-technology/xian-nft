@@ -12,6 +12,8 @@ export function LikeButton({ token, liked, onLiked }: {
   const wallet = useWallet();
   const { busy, run } = useTransaction<"like">();
 
+  const likes = token.likes === 1 ? "1 like" : `${token.likes} likes`;
+
   async function like() {
     if (!wallet.account) {
       await wallet.connect();
@@ -27,7 +29,7 @@ export function LikeButton({ token, liked, onLiked }: {
       className="btn btn-sm shrink-0 disabled:opacity-100"
       onClick={like}
       disabled={liked || busy !== null}
-      aria-label={liked ? `You like this. ${token.likes} likes` : `Like. ${token.likes} likes`}
+      aria-label={liked ? `You like this. ${likes}` : `Like. ${likes}`}
     >
       {busy ? <SnekLoader /> : <Heart key={String(liked)} size={16} className={liked ? "pop fill-danger text-danger" : ""} />}
       {token.likes}

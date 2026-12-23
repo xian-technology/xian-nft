@@ -1,7 +1,9 @@
 import { useState, type ComponentType } from "react";
+import { useNavigate } from "react-router-dom";
 import { ChevronRight, Flame, KeyRound, PenLine, Send } from "lucide-react";
 import { useTransaction } from "../hooks/useTransaction";
 import { burn, type TokenMetadata } from "../lib/nft";
+import { collectionPath } from "../lib/routes";
 import { ApprovalsDialog } from "./ApprovalsDialog";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ProofDialog } from "./ProofDialog";
@@ -20,13 +22,14 @@ const TOOLS: { key: Tool; icon: ComponentType<{ size?: number }>; label: string;
 export function OwnerTools({ token, onChanged }: { token: TokenMetadata; onChanged: () => void }) {
   const [tool, setTool] = useState<Tool | null>(null);
   const { busy, run } = useTransaction<"burn">();
+  const navigate = useNavigate();
   const close = () => setTool(null);
 
   async function burnToken() {
     const messages = { done: "Burned", detail: token.name, failed: "Could not burn this piece" };
     if (await run("burn", () => burn(token.contract, token.tokenId), messages)) {
-      close();
-      onChanged();
+      // The page of a burned piece has nothing left to show.
+      navigate(collectionPath(token.contract), { replace: true });
     }
   }
 
