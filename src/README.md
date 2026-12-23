@@ -31,7 +31,8 @@ TypeScript + Tailwind + daisyUI).
     price pipeline, formatting, hashing/chunking, URL safety, on-chain
     verification, indexer helpers, and configuration.
 - `styles/app.css` — the "snek" theme for light and dark, the few shared
-  classes (`btn`, `control`, `panel`, `notch`, …), and all animations.
+  classes (`btn`, `control`, `panel`, `notch` for artwork and panels, `pixel-fill` for
+  the hover of buttons, …), and all animations.
 
 ## Notes
 

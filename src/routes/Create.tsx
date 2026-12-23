@@ -35,8 +35,8 @@ export default function Create() {
             to={modeAddress(key)}
             replace
             aria-current={key === mode.key ? "page" : undefined}
-            className={`notch flex flex-col items-center gap-2 px-2 py-3 text-center transition-colors md:flex-row md:gap-4 md:px-5 md:py-4 md:text-left focus-visible:-outline-offset-4 ${
-              key === mode.key ? "bg-base-content text-base-100" : "bg-base-200 hover:bg-base-300"
+            className={`pixel-fill flex flex-col items-center gap-2 px-2 py-3 text-center md:flex-row md:gap-4 md:px-5 md:py-4 md:text-left ${
+              key === mode.key ? "bg-base-content text-base-100" : "bg-base-200"
             }`}
           >
             <Icon size={22} />

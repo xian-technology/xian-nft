@@ -40,7 +40,7 @@
   --ease-snap: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* The signature shape: corners stepped like enlarged pixels. */
+/* Frame for artwork and panels: corners stepped like enlarged pixels. */
 @utility notch {
   --n: 6px;
   --far: calc(100% - var(--n));
@@ -50,6 +50,35 @@
     100% var(--far), var(--far) var(--far), var(--far) 100%,
     var(--n) 100%, var(--n) var(--far), 0 var(--far)
   );
+}
+
+/* Hover for everything that is pressed: color sweeps in behind the label, and
+   its front edge breaks up into pixels. `--fill` is the color. The label keeps
+   its own color, so it has to be readable on both. */
+@utility pixel-fill {
+  --fill: color-mix(in oklab, var(--color-accent) 35%, var(--color-base-200));
+  --edge: 40px;
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 calc(-1 * var(--edge)) 0 0;
+    background: var(--fill);
+    /* Solid, then the edge. They overlap by a pixel to hide the seam. */
+    mask:
+      linear-gradient(#000 0 0) 0 0 / calc(100% - var(--edge) + 1px) 100% no-repeat,
+      url("./pixel-edge.svg") 100% 0 / var(--edge) auto repeat-y;
+    translate: -100% 0;
+    transition: translate 0.35s steps(12);
+  }
+  @media (hover: hover) {
+    &:hover:not(:disabled, [aria-pressed="true"], [aria-current])::before {
+      translate: 0 0;
+    }
+  }
 }
 
 @layer base {
@@ -112,12 +141,8 @@
     line-height: 1.2;
     text-align: center;
     background: var(--color-base-200);
-    transition: background-color 0.15s, color 0.15s, scale 0.15s var(--ease-snap);
-    @apply notch;
-    --n: 4px;
-  }
-  .btn:hover:not(:disabled) {
-    background: var(--color-base-300);
+    transition: scale 0.15s var(--ease-snap);
+    @apply pixel-fill;
   }
   .btn:active:not(:disabled) {
     scale: 0.97;
@@ -126,23 +151,15 @@
     opacity: 0.5;
     cursor: not-allowed;
   }
-  /* clip-path would cut off an outer ring. */
-  .btn:focus-visible {
-    outline-offset: -4px;
-  }
   .btn-primary {
     background: var(--color-primary);
     color: var(--color-primary-content);
-  }
-  .btn-primary:hover:not(:disabled) {
-    background: color-mix(in oklab, var(--color-primary) 84%, var(--color-accent));
+    --fill: var(--color-snek);
   }
   .btn-danger {
     background: var(--color-danger);
     color: var(--color-base-100);
-  }
-  .btn-danger:hover:not(:disabled) {
-    background: color-mix(in oklab, var(--color-danger) 85%, var(--color-base-content));
+    --fill: color-mix(in oklab, var(--color-danger) 75%, var(--color-base-content));
   }
   .btn-sm {
     min-height: 2.25rem;
@@ -155,10 +172,7 @@
     width: 2.75rem;
     height: 2.75rem;
     flex: none;
-    transition: background-color 0.15s;
-  }
-  .btn-icon:hover:not(:disabled) {
-    background: var(--color-base-200);
+    @apply pixel-fill;
   }
   .btn-icon:disabled {
     opacity: 0.4;

@@ -51,7 +51,7 @@ export function PixelEditor({ state, frameDelayMs, onFrameDelay, lockedColors }:
             <button
               key={key}
               type="button"
-              className={`btn-icon ${tool === key ? "bg-base-content text-base-100 hover:bg-base-content!" : ""}`}
+              className={`btn-icon ${tool === key ? "bg-base-content text-base-100" : ""}`}
               aria-pressed={tool === key}
               aria-label={label}
               title={label}
