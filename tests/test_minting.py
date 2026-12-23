@@ -7,7 +7,7 @@ from conftest import ALICE, DEFAULT_MAX_TX_CHI, OPERATOR
 from PIL import Image
 from xian_nft import PixelArt, cli, mint, suggest_token_id
 from xian_py import Wallet
-from xian_py.exception import SimulationError
+from xian_py.exception import SimulationError, TxTimeoutError
 from xian_py.hybrid import AccountTransitionDraft
 from xian_py.models import TransactionReceipt, TransactionSubmission
 
@@ -207,3 +207,14 @@ def test_command_explains_a_wrong_backup_password(command, art, tmp_path, monkey
     code, output, _ = command(art, "--name", "Snek", key="")
     assert code == 1
     assert "password is wrong" in output.err
+
+
+def test_command_does_not_deny_a_mint_it_lost_sight_of(command, art, monkeypatch):
+    def lose_sight(*_arguments, **_options):
+        raise TxTimeoutError("Timed out waiting for AB12")
+
+    monkeypatch.setattr(LocalNode, "send_tx", lose_sight)
+    code, output, _ = command(art, "--name", "Snek")
+    assert code == 1
+    assert "AB12" in output.err
+    assert "Not minted" not in output.err

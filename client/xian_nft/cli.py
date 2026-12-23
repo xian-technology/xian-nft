@@ -106,6 +106,6 @@ def main(arguments: Sequence[str] | None = None) -> int:
     try:
         _mint_file(args)
     except (ValueError, OSError, RuntimeError, XianException) as error:
-        print(f"Not minted: {_reason(error)}", file=sys.stderr)
+        print(f"xian-nft-mint: {_reason(error)}", file=sys.stderr)
         return 1
     return 0

@@ -25,7 +25,8 @@ xian-nft-mint snek.png --name "Tiny Snek" --attribute Background=Blue --royalty 
 ```
 
 `--dry-run` only reads the image and needs no key. `--help` lists every option.
-A mint the collection refuses is not sent and costs nothing. A 16x16 piece costs
+A mint the collection refuses is not sent and costs nothing. If the
+connection breaks during a mint, look the token up before you try again. A 16x16 piece costs
 about 950 chi.
 
 ## From Python
