@@ -1,8 +1,18 @@
 import { useState } from "react";
 import { useToasts } from "./useToasts";
 
+/** The wallet's own words, and what they mean for the person at the screen. */
+const WALLET_MESSAGES = new Map([
+  ["user rejected the request", "You declined the request in your wallet."],
+  ["wallet is locked", "Your wallet is locked. Open the wallet extension and unlock it, then try again."]
+]);
+
+export function explain(message: string): string {
+  return WALLET_MESSAGES.get(message) ?? message;
+}
+
 export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Unknown error";
+  return error instanceof Error ? explain(error.message) : "Unknown error";
 }
 
 interface Messages {
