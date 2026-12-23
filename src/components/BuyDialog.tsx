@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Check } from "lucide-react";
 import { useTransaction } from "../hooks/useTransaction";
-import { approveAndBuy, type BuyStep, type ListingInfo, type TokenMetadata } from "../lib/nft";
+import { offerChange } from "../lib/market";
+import { approveAndBuy, getListingInfo, type BuyStep, type ListingInfo, type TokenMetadata } from "../lib/nft";
 import { Dialog, DialogActions } from "./Dialog";
 import { PixelBurst } from "./PixelBurst";
 import { Price } from "./Price";
@@ -14,27 +15,34 @@ const STEPS: { key: BuyStep; label: string; hint: string }[] = [
   { key: "buy", label: "Buy the piece", hint: "Pays the seller and moves the piece to your wallet." }
 ];
 
-export function BuyDialog({ token, listing, onClose, onBought }: {
+export function BuyDialog({ token, listing, onClose, onChanged }: {
   token: TokenMetadata;
   listing: ListingInfo;
   onClose: () => void;
-  onBought: () => void;
+  onChanged: () => void;
 }) {
   // Kept from the moment the dialog opened: the listing ends when the purchase goes through.
-  const [{ currencyContract, price }] = useState(listing);
+  const [offer, setOffer] = useState(listing);
+  const { currencyContract, price } = offer;
   const { busy, run } = useTransaction<"buy">();
   const [step, setStep] = useState<BuyStep | "done" | null>(null);
   const name = token.name || token.tokenId;
 
   async function buy() {
-    const bought = await run(
-      "buy",
+    const { contract, tokenId } = token;
+    let current: ListingInfo | null = offer;
+    const bought = await run("buy", async () => {
+      // The seller can change the price while this dialog is open.
+      current = await getListingInfo(contract, tokenId);
+      const change = offerChange(offer, current);
+      if (change) throw new Error(change);
       // The exact chain decimal string goes through, never a JS number.
-      () => approveAndBuy({ contract: token.contract, tokenId: token.tokenId, currencyContract, price }, setStep),
-      { done: "Purchase complete", detail: name, failed: "Purchase failed" }
-    );
+      await approveAndBuy({ contract, tokenId, currencyContract, price }, setStep);
+    }, { done: "Purchase complete", detail: name, failed: "Purchase failed" });
     setStep(bought ? "done" : null);
-    if (bought) onBought();
+    onChanged();
+    if (current) setOffer(current);
+    else onClose();
   }
 
   if (step === "done") {

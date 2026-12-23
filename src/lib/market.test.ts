@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ContractMetadata, ListingInfo, TokenMetadata } from "./nft";
 import type { ScopedToken } from "./tokens";
-import { arrangeTokens, isBuyableBy, saleRole, type TokenView } from "./market";
+import { arrangeTokens, isBuyableBy, offerChange, saleRole, type TokenView } from "./market";
 
 const ALICE = "a".repeat(64);
 const BOB = "b".repeat(64);
@@ -100,5 +100,21 @@ describe("saleRole", () => {
     ["a visitor of an unlisted token", null, null, "unlisted"]
   ])("gives %s the right role", (_label, account, listing, role) => {
     expect(saleRole(ALICE, listing, account)).toBe(role);
+  });
+});
+
+describe("offerChange", () => {
+  const offer = (extra: Partial<ListingInfo> = {}): ListingInfo =>
+    ({ seller: ALICE, currencyContract: "currency", price: "20", reservedFor: "", ...extra });
+
+  it("lets the purchase go on while the offer is what the buyer saw", () => {
+    expect(offerChange(offer(), offer({ price: "20.0" }))).toBeNull();
+  });
+  it.each([
+    ["ended", null, "It is no longer for sale."],
+    ["got a new price", offer({ price: "30.5" }), "The price is now 30.5 XIAN. It was 20 XIAN."],
+    ["got another currency", offer({ currencyContract: "con_usd" }), "The price is now 20 con_usd. It was 20 XIAN."]
+  ])("explains an offer that %s", (_, current, message) => {
+    expect(offerChange(offer(), current)).toBe(message);
   });
 });

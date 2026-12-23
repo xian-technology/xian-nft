@@ -3,13 +3,13 @@ import { useToasts } from "../hooks/useToasts";
 import { useTransaction } from "../hooks/useTransaction";
 import { useWallet } from "../hooks/useWallet";
 import { compareDecimal, formatPrice } from "../lib/decimal";
-import { shortAddress } from "../lib/format";
+import { currencyLabel, shortAddress } from "../lib/format";
 import { isBuyableBy, saleRole, type SaleRole } from "../lib/market";
 import { cancelListing, getCurrencyBalance, type ListingInfo, type TokenMetadata } from "../lib/nft";
 import { AddressLink } from "./AddressLink";
 import { BuyDialog } from "./BuyDialog";
 import { ListingDialog } from "./ListingDialog";
-import { currencyLabel, Price } from "./Price";
+import { Price } from "./Price";
 import { SnekLoader } from "./Snek";
 
 interface SalePanelProps {
@@ -39,7 +39,7 @@ export function SalePanel({ token, listing, minted, onChanged }: SalePanelProps)
           <p className="mt-1 text-muted">Only the owner can put this piece on the market.</p>
         </>
       )}
-      {buying && <BuyDialog token={token} listing={buying} onClose={() => setBuying(null)} onBought={onChanged} />}
+      {buying && <BuyDialog token={token} listing={buying} onClose={() => setBuying(null)} onChanged={onChanged} />}
     </section>
   );
 }

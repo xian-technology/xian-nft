@@ -4,6 +4,7 @@ import {
   shortAddress,
   toNumber
 } from "@xian-tech/web-kit";
+import { NATIVE_CURRENCY } from "./constants";
 
 /** Number / address / time formatting helpers. */
 
@@ -36,4 +37,8 @@ export function timeAgo(dateLike: string | number | Date | null | undefined): st
   if (days < 30) return `${days}d ago`;
   if (days < 365) return `${Math.floor(days / 30)}mo ago`;
   return `${Math.floor(days / 365)}y ago`;
+}
+
+export function currencyLabel(currency: string | undefined): string {
+  return currency === NATIVE_CURRENCY ? "XIAN" : (currency ?? "");
 }

@@ -1,5 +1,5 @@
 import { formatPrice } from "../lib/decimal";
-import { NATIVE_CURRENCY } from "../lib/constants";
+import { currencyLabel } from "../lib/format";
 
 /** A price with every on-chain digit. Long ones wrap instead of being cut off. */
 export function Price({ amount, currency, className = "" }: {
@@ -13,8 +13,4 @@ export function Price({ amount, currency, className = "" }: {
       <span className="text-[0.75em] font-medium opacity-70">{currencyLabel(currency)}</span>
     </span>
   );
-}
-
-export function currencyLabel(currency: string | undefined): string {
-  return currency === NATIVE_CURRENCY ? "XIAN" : (currency ?? "");
 }

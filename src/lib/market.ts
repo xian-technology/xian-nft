@@ -1,7 +1,7 @@
 /** What the marketplace shows: which tokens, in which order, and who can buy them. */
 
-import { compareDecimal } from "./decimal";
-import { isSameAddress } from "./format";
+import { compareDecimal, formatPrice } from "./decimal";
+import { currencyLabel, isSameAddress } from "./format";
 import type { ContractMetadata, ListingInfo } from "./nft";
 import {
   listAllTokenIds,
@@ -118,4 +118,13 @@ export async function loadShowcase(
   return loadFrom(collections, async (contract) =>
     loadTokensByIds(contract, (await listAllTokenIds(contract)).slice(0, perCollection))
   );
+}
+
+/** What changed for the buyer since they saw the offer, or null when it still stands. */
+export function offerChange(seen: ListingInfo, current: ListingInfo | null): string | null {
+  if (!current) return "It is no longer for sale.";
+  const [before, now] = [seen, current].map(
+    ({ price, currencyContract }) => `${formatPrice(price)} ${currencyLabel(currencyContract)}`
+  );
+  return before === now ? null : `The price is now ${now}. It was ${before}.`;
 }
