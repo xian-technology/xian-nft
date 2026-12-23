@@ -42,12 +42,6 @@ export function addCustomCollection(contract: string): void {
   localStorage.setItem(STORAGE_KEYS.customCollections, JSON.stringify([...current]));
 }
 
-export function removeCustomCollection(contract: string): void {
-  if (!contract || typeof localStorage === "undefined") return;
-  const remaining = listCustomCollections().filter((c) => c !== contract);
-  localStorage.setItem(STORAGE_KEYS.customCollections, JSON.stringify(remaining));
-}
-
 export function listAllKnownContracts(): string[] {
   const set = new Set<string>();
   for (const c of listSeedCollections()) set.add(c);

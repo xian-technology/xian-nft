@@ -12,12 +12,9 @@
 
 import {
   PIXEL_ALPHABET,
-  PIXELGRID_ENCODING,
-  PIXELGRID_MIME,
   PIXELGRID_SCHEMA
 } from "./constants";
 import { getPaletteColor, getPaletteInfo, type PaletteInfo } from "./nft";
-import { sha256Hex } from "./hash";
 import { subscribeRpcEpoch } from "./xian";
 
 export interface PixelGridSpec {
@@ -119,18 +116,6 @@ export function pixelGridHashSource(spec: PixelGridSpec): string {
     ":" +
     spec.pixels
   );
-}
-
-export async function pixelGridContentHash(spec: PixelGridSpec): Promise<string> {
-  return sha256Hex(pixelGridHashSource(spec));
-}
-
-export function isPixelGridMime(mime: string | null | undefined): boolean {
-  return mime === PIXELGRID_MIME;
-}
-
-export function isPixelGridEncoding(encoding: string | null | undefined): boolean {
-  return encoding === PIXELGRID_ENCODING;
 }
 
 /* ───────── Palette loading (cached per RPC epoch) ───────── */

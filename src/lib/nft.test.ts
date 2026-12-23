@@ -41,8 +41,7 @@ import {
   mintChunked,
   mintPixelGrid,
   mintWithContent,
-  setApprovalForAll,
-  setPaletteColor
+  setApprovalForAll
 } from "./nft";
 
 const mediaMint = {
@@ -317,13 +316,6 @@ describe("NFT transaction helpers", () => {
       contract: "con_art",
       function: "create_palette",
       kwargs: { palette_id: "p", colors: ["#000000", "#ffffff"], name: "", locked: true }
-    });
-
-    await setPaletteColor({ contract: "con_art", paletteId: "p", index: 0, color: "#ff0000" });
-    expect(sendCall).toHaveBeenLastCalledWith({
-      contract: "con_art",
-      function: "set_palette_color",
-      kwargs: { palette_id: "p", index: 0, color: "#ff0000" }
     });
 
     await lockPalette("con_art", "p");

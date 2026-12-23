@@ -4,7 +4,6 @@ import {
   compareDecimal,
   formatPrice,
   isPositiveDecimal,
-  isZeroDecimal,
   toDecimalString
 } from "./decimal";
 
@@ -43,18 +42,12 @@ describe("decimal helpers", () => {
     });
   });
 
-  describe("isPositiveDecimal / isZeroDecimal", () => {
+  describe("isPositiveDecimal", () => {
     it("recognises strictly-positive values only", () => {
       expect(isPositiveDecimal("0.0001")).toBe(true);
       expect(isPositiveDecimal("0")).toBe(false);
       expect(isPositiveDecimal("-0.5")).toBe(false);
       expect(isPositiveDecimal("")).toBe(false);
-    });
-
-    it("treats canonical zero as zero", () => {
-      expect(isZeroDecimal("0")).toBe(true);
-      expect(isZeroDecimal("0.0000")).toBe(true);
-      expect(isZeroDecimal("0.000001")).toBe(false);
     });
   });
 

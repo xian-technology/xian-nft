@@ -88,12 +88,6 @@ export function isPositiveDecimal(value: unknown): boolean {
   return parsed.intPart !== "0" || parsed.fracPart.length > 0;
 }
 
-export function isZeroDecimal(value: unknown): boolean {
-  const parsed = parse(toDecimalString(value));
-  if (!parsed) return true;
-  return parsed.intPart === "0" && parsed.fracPart.length === 0;
-}
-
 /**
  * Compare two decimal strings. Returns -1 / 0 / 1.
  *

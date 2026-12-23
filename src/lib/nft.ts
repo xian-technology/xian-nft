@@ -153,11 +153,6 @@ export async function ownerOf(contract: string, tokenId: string): Promise<string
   return asString(v);
 }
 
-export async function balanceOf(contract: string, owner: string): Promise<number> {
-  const v = await getClient().getState(contract, "balances", [owner]);
-  return toNumber(v);
-}
-
 /**
  * Whether a token_id has ever been minted in a collection.
  *
@@ -547,23 +542,6 @@ export async function setApprovalForAll(
   });
 }
 
-export async function transferFrom(args: {
-  contract: string;
-  tokenId: string;
-  to: string;
-  mainAccount: string;
-}) {
-  return sendNftCall({
-    contract: args.contract,
-    function: "transfer_from",
-    kwargs: {
-      token_id: args.tokenId,
-      to: args.to,
-      main_account: args.mainAccount
-    }
-  });
-}
-
 export async function listForSale(args: {
   contract: string;
   tokenId: string;
@@ -687,19 +665,6 @@ export async function changeOperator(contract: string, newOperator: string) {
   });
 }
 
-export async function setTokenField(args: {
-  contract: string;
-  tokenId: string;
-  key: string;
-  value: unknown;
-}) {
-  return sendNftCall({
-    contract: args.contract,
-    function: "set_token_field",
-    kwargs: { token_id: args.tokenId, key: args.key, value: args.value }
-  });
-}
-
 /* ────────────────────── PixelGrid extension ──────────────────────────── */
 
 export async function createPalette(args: {
@@ -718,19 +683,6 @@ export async function createPalette(args: {
       name: args.name ?? "",
       locked: args.locked ?? true
     }
-  });
-}
-
-export async function setPaletteColor(args: {
-  contract: string;
-  paletteId: string;
-  index: number;
-  color: string;
-}) {
-  return sendNftCall({
-    contract: args.contract,
-    function: "set_palette_color",
-    kwargs: { palette_id: args.paletteId, index: args.index, color: args.color }
   });
 }
 

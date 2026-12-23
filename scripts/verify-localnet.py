@@ -26,7 +26,6 @@ from pathlib import Path
 
 from contracting.local import ContractingClient
 
-XIAN_ROOT = Path(__file__).resolve().parents[2]
 XSC005_DIR = Path(__file__).resolve().parents[1] / "contracts"
 
 PAYMENT_TOKEN_SRC = """

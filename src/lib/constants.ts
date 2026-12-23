@@ -21,8 +21,6 @@ export const STANDARD_MARKER = "XSC-0005";
 export const PIXELGRID_SCHEMA = "xian.pixelgrid.v1";
 /** XSC-0005 PixelGrid MIME type. */
 export const PIXELGRID_MIME = "application/x.xian.pixelgrid";
-/** XSC-0005 PixelGrid encoding name. */
-export const PIXELGRID_ENCODING = "palette-index-64";
 /** XSC-0005 PixelGrid palette alphabet (each char encodes one palette index). */
 export const PIXEL_ALPHABET =
   "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-";
@@ -40,8 +38,6 @@ export const LINKS = {
   ide: "https://ide.xian.technology"
 } as const;
 
-/** Max basis points (10000 = 100%). */
-export const BPS_MAX = 10000;
 /** Soft cap for royalty UI to keep things reasonable. */
 export const ROYALTY_BPS_MAX = 5000;
 
