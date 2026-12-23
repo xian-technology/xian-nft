@@ -59,6 +59,17 @@ describe("verifyTokenContent", () => {
     ).resolves.toBe("mismatch");
   });
 
+  it("tells an upload in progress from artwork that was changed", async () => {
+    const parts = { content: "first part", chunkCount: 3, contentHash: await sha256Hex("first part, second part") };
+    await expect(verifyTokenContent(baseToken({ ...parts, contentLocked: false }))).resolves.toBe("unfinished");
+    await expect(verifyTokenContent(baseToken({ ...parts, contentLocked: true }))).resolves.toBe("mismatch");
+    await expect(
+      verifyTokenContent(baseToken({ ...parts, content: "", contentLocked: false }))
+    ).resolves.toBe("unfinished");
+    // A file stored in one piece has nothing left to upload.
+    await expect(verifyTokenContent(baseToken({ ...parts, chunkCount: 0, contentLocked: false }))).resolves.toBe("mismatch");
+  });
+
   it("verifies pixel-grid content against the domain-separated hash source", async () => {
     const pixels = "0123012301230123";
     const spec = {

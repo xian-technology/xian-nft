@@ -16,10 +16,12 @@ import { pixelGridHashSource } from "./pixelgrid";
 import { PIXELGRID_SCHEMA } from "./constants";
 import type { TokenMetadata } from "./nft";
 
-export type ContentVerification = "verified" | "mismatch" | "unverifiable";
+/** `unfinished`: a large file whose parts are not all on the chain yet. */
+export type ContentVerification = "verified" | "unfinished" | "mismatch" | "unverifiable";
 
 export async function verifyTokenContent(token: TokenMetadata): Promise<ContentVerification> {
-  if (!token.contentHash || !token.content) return "unverifiable";
+  const uploading = token.chunkCount > 0 && !token.contentLocked;
+  if (!token.contentHash || !(token.content || uploading)) return "unverifiable";
 
   let expected: string;
   if (token.renderSchema === PIXELGRID_SCHEMA) {
@@ -37,5 +39,6 @@ export async function verifyTokenContent(token: TokenMetadata): Promise<ContentV
     expected = await sha256Hex(token.content);
   }
 
-  return expected === token.contentHash ? "verified" : "mismatch";
+  if (expected === token.contentHash) return "verified";
+  return uploading ? "unfinished" : "mismatch";
 }

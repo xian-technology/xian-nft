@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
-import { ShieldAlert, ShieldCheck } from "lucide-react";
+import { Hourglass, ShieldAlert, ShieldCheck } from "lucide-react";
 import { ActivityFeed, ActivityPlaceholder } from "../components/ActivityFeed";
 import { AddressLink } from "../components/AddressLink";
 import { CopyButton } from "../components/CopyButton";
@@ -130,6 +130,13 @@ function Integrity({ token }: { token: TokenMetadata }) {
   }, [token]);
 
   if (result === "unverifiable") return null;
+  if (result === "unfinished") {
+    return (
+      <p className="mt-4 flex items-center gap-2 text-sm">
+        <Hourglass size={16} /> The artwork is not completely uploaded yet
+      </p>
+    );
+  }
   return result === "verified" ? (
     <p className="mt-4 flex items-center gap-2 text-sm">
       <ShieldCheck size={16} className="text-snek" /> Stored on-chain, and it matches its fingerprint
