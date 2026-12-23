@@ -3,7 +3,7 @@
   "schema_version": 1,
   "name": "xian-nft",
   "display_name": "Xian NFT",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "XSC-0005 checker and reference NFT collection for the PixelSnek marketplace.",
   "source": {
     "repo": "https://github.com/xian-technology/xian-nft",
@@ -22,7 +22,7 @@
       "name": "con_xsc005_nft",
       "role": "reference_collection",
       "path": "contracts/con_xsc005_nft.py",
-      "sha256": "50f7f21c5a74580c87e7d77ffb694a82f9ea9d87909d8cd7a66841b93abccb1f",
+      "sha256": "ad5aedc13606e82f3b2a598479be98029ce08751ed65319866bfcd24eae0f0df",
       "deploy_order": 20,
       "default_chi": 100000
     }

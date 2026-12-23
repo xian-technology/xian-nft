@@ -25,6 +25,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from contracting.local import ContractingClient
+from xian_runtime_types.decimal import ContractingDecimal
 
 XSC005_DIR = Path(__file__).resolve().parents[1] / "contracts"
 
@@ -75,22 +76,12 @@ def balance_of(address: str):
     return balances[address]
 """
 
-NOOP_PAYMENT_TOKEN_SRC = """
-@construct
-def seed():
-    pass
-
-@export
-def transfer_from(amount: Any, to: str, main_account: str):
-    return True
-"""
-
 ALICE = "a" * 64
 BOB = "b" * 64
 OPERATOR = "sys"
 
 PIXEL_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-"
-PIXELGRID_SCHEMA = "xian.pixelgrid.v1"
+PIXELGRID_SCHEMA = "xian.pixelgrid.v2"
 
 
 def ok(label: str) -> None:
@@ -107,7 +98,6 @@ def main() -> None:
     client = ContractingClient()
     client.flush()
     client.submit(PAYMENT_TOKEN_SRC, name="currency")
-    client.submit(NOOP_PAYMENT_TOKEN_SRC, name="con_noop_money")
     with (XSC005_DIR / "con_xsc005.py").open() as f:
         client.submit(f.read(), name="con_xsc005")
     with (XSC005_DIR / "con_xsc005_nft.py").open() as f:
@@ -157,19 +147,13 @@ def main() -> None:
 
     # 2. Pixel-grid mint (same kwargs the new UI tab sends)
     print("\nPhase 2: pixel-grid mint")
-    nft.create_palette(
-        palette_id="snek",
-        colors=["transparent", "#0d0d0d", "#ff00aa", "#00ffff"],
-        name="Snek default",
-        locked=True,
-        signer=OPERATOR,
-    )
+    palette = "000000000d0d0dffff00aaff00ffffff"
     pixels = "0123" * 4
     nft.mint_pixel_grid(
         token_id="grid-1",
         to=ALICE,
         name="Snek Grid",
-        palette_id="snek",
+        palette=palette,
         width=4,
         height=2,
         frame_count=2,
@@ -180,13 +164,13 @@ def main() -> None:
         royalty_bps=500,
         signer=OPERATOR,
     )
-    pg = nft.pixel_grid_info(token_id="grid-1")
+    pg = nft.token_metadata(token_id="grid-1")
     if pg["render_schema"] != PIXELGRID_SCHEMA:
         fail("render_schema", f"got {pg['render_schema']!r}")
     if pg["width"] != 4 or pg["height"] != 2 or pg["frame_count"] != 2:
         fail("pixel grid dims", str(pg))
     # The contract hash must equal the source the website builds, too.
-    expected_hash_source = f"xian.pixelgrid.v1:snek:4:2:2:120:{pixels}"
+    expected_hash_source = f"{PIXELGRID_SCHEMA}:{palette}:4:2:2:120:{pixels}"
     expected_hash = hashlib.sha256(expected_hash_source.encode()).hexdigest()
     if pg["content_hash"] != expected_hash:
         fail("pixel grid content_hash", f"got {pg['content_hash']!r}")
@@ -194,44 +178,30 @@ def main() -> None:
     for ch in pixels:
         if ch not in PIXEL_ALPHABET:
             fail("pixel encoding", f"invalid char {ch!r}")
-    ok("pixel-grid mint stored palette + render schema + matching hash")
+    ok("pixel-grid mint stored its palette + render schema + matching hash")
 
     # 3. List for sale with a HIGH-PRECISION decimal string price
     print("\nPhase 3: list + buy with high-precision price")
-    try:
-        nft.list_for_sale(
-            token_id="genesis",
-            currency_contract="con_noop_money",
-            price="1",
-            reserved_for="",
-            signer=ALICE,
-        )
-    except AssertionError:
-        ok("marketplace rejected an arbitrary no-op payment token")
-    else:
-        fail("payment-token policy", "accepted an untrusted no-op token")
-
-    precise_price = "12.500000000000000001"
+    precise_price = ContractingDecimal("12.500000000000000001")
     nft.list_for_sale(
         token_id="genesis",
-        currency_contract="currency",
         price=precise_price,
         reserved_for="",
         signer=ALICE,
     )
-    listing = nft.listing_info(token_id="genesis")
-    if Decimal(str(listing["price"])) != Decimal(precise_price):
+    listing = client.get_var(contract="con_xsc005_nft", variable="listings", arguments=["genesis"])
+    if Decimal(str(listing["price"])) != Decimal(str(precise_price)):
         fail("listing price", f"got {listing['price']!r}, expected {precise_price!r}")
     ok("listing preserves high-precision decimal price")
 
     # Bob funds himself, approves the collection, buys.
     currency.transfer(amount=100, to=BOB, signer=OPERATOR)
     currency.approve(amount=precise_price, to="con_xsc005_nft", signer=BOB)
-    nft.buy(token_id="genesis", signer=BOB)
+    nft.buy(token_id="genesis", price=precise_price, signer=BOB)
     if nft.owner_of(token_id="genesis") != BOB:
         fail("buy", "owner did not change to bob")
     bob_balance = currency.balance_of(address=BOB)
-    expected_bob = Decimal(100) - Decimal(precise_price)
+    expected_bob = Decimal(100) - Decimal(str(precise_price))
     if Decimal(str(bob_balance)) != expected_bob:
         fail(
             "buyer currency balance",
@@ -292,7 +262,7 @@ def main() -> None:
     ok("change_metadata updates collection name")
     new_operator = "z" * 64
     nft.change_operator(new_operator=new_operator, signer=OPERATOR)
-    operator = client.get_var(contract="con_xsc005_nft", variable="collection_operator")
+    operator = nft.contract_metadata()["operator"]
     if operator != new_operator:
         fail("change_operator", f"got {operator!r}")
     ok("change_operator hands off the role")

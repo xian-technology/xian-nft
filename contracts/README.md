@@ -9,8 +9,8 @@ This folder contains the on-chain contract surface of the NFT product.
 - `con_xsc005.py` — XSC-0005 interface checker; collections are registered
   and verified through `is_XSC005`.
 - `con_xsc005_nft.py` — reference collection and marketplace contract:
-  minting, listing, buying, royalties, approvals, likes, ownership proofs,
-  chunked content, and PixelGrid support.
+  minting, attributes, listing, buying, royalties, approvals, likes, ownership
+  proofs, large files in parts, and PixelGrid support.
 
 ## Notes
 
@@ -19,9 +19,12 @@ This folder contains the on-chain contract surface of the NFT product.
   same change.
 - The XSC-0005 standard itself is specified in the sibling `xian-xips` repo;
   keep the reference implementation aligned with that spec.
-- Marketplace settlement is restricted to the seeded chain `currency`
-  contract. Interface-compatible arbitrary contracts are deliberately rejected
-  because an interface check cannot prove that a token actually moves value.
+- Sales settle in the chain `currency` contract only. An interface check cannot
+  prove that another token really moves value.
+- Size is cost. A transaction pays for loading the compiled contract (about 650
+  chi here) and 5 chi for every function call, `len()` included. Prefer one check
+  of a whole text over a helper per item, and leave out what clients can read
+  from state.
 
 ## Standard Surface
 
@@ -36,40 +39,56 @@ The checker requires a collection contract to expose:
   `is_approved_for_all`, `transfer_from`, `token_metadata`,
   `contract_metadata`
 
-The reference contract emits stable `Transfer`, `Approval`, `ApprovalForAll`,
-and `MetadataUpdate` events for indexers and wallets.
+The reference contract emits `Transfer`, `Approval`, `ApprovalForAll`,
+`MetadataUpdate`, `TokenListed`, `TokenSale` and `TokenLiked` events. A mint is a
+`Transfer` from the empty address, a burn a `Transfer` to it.
 
-## Design Notes
+## Reference Collection
 
-XSC-0005 keeps the core NFT model in one contract by default. The Pixel Frames
-contracts that motivated this package split controller logic from item data,
-but that shape creates a second public mutation surface unless every companion
-setter is authenticated. A single contract is simpler to audit and easier for
-wallets and explorers to index.
+### State
 
-The reference implementation supports arbitrary media by storing MIME type,
-encoding, inline content, content hash, and optional chunks. Pixel art,
-animations, SVGs, JSON, and base64 payloads are all collection-level choices,
-not constraints of the standard.
+| State | Content |
+| --- | --- |
+| `token_data[token_id]` | One record with everything fixed at mint: name, description, format, hash, creator, creation time, royalty, attributes and the PixelGrid fields. It stays after a burn, so no ID is used twice. |
+| `content_chunks[token_id, index]` | The artwork. Part 0 holds the whole file unless `chunk_count` is larger than 1. |
+| `listings[token_id]` | The offer: `seller`, `price` and `reserved_for`. Empty when the token is not for sale. |
+| `likes[token_id]`, `likes[token_id, account]` | The count, and who likes the token. |
+| `proofs[token_id, owner]` | The ownership proof, kept per owner. A new owner starts without one. |
+| `metadata[key]` | The collection settings. |
 
-Pixel-Frames-style art can use the optional PixelGrid extension in
-`con_xsc005_nft.py`. Collections define custom palettes with up to 64 colors,
-lock those palettes for immutability, then mint compact pixel grids where each
-pixel is a single `palette-index-64` character. The palette extension is
-validated on-chain but remains additive; ordinary XSC-0005 wallets can
-read ownership and generic token metadata without understanding PixelGrid.
+`token_metadata(token_id)` returns the record with owner, artwork, likes and the
+owner's proof. The artwork is left out for files in parts, which are too large to
+return.
 
-Marketplace behavior is intentionally an extension. `con_xsc005_nft.py`
-includes listing, buying, and royalty helpers because they are useful for
-Pixel-Frames-like collections, but XSC-0005 compliance only depends on the core
-NFT surface. The reference marketplace accepts only the seeded chain
-`currency` contract for settlement; arbitrary interface-compatible contracts
-are rejected because interface shape alone cannot prove value transfer.
+### Minting
 
-Listing and sale prices use `decimal`. Multiply a sale price by the exact basis-point rate to compute the royalty. The payout truncates to 30 fractional places, and the seller receives the balance of the price.
-At a 100% royalty, a royalty recipient distinct from the seller receives the
-full sale price and there is no seller payment.
+Only the operator can mint until the collection is opened with
+`change_metadata("open_minting", True)`. Then every account can mint and is
+recorded as the creator.
 
+- `mint` stores any file up to 100,000 characters in one transaction. For a larger
+  file, pass the first part with `chunk_count` (up to 10) and the SHA-256 hash of
+  the whole text, then add the others in order with `set_content_chunk`. The last
+  part is accepted only if the whole file matches the hash, and makes it final.
+  Until then the token cannot be sold or transferred.
+- `mint_pixel_grid` stores pixel art. `palette` is one text with eight lowercase hex
+  digits per color (red, green, blue, opacity) for up to 64 colors. `pixels` has one
+  character per pixel, and its position in `0-9A-Za-z_-` is the color's position in
+  the palette. The hash covers
+  `xian.pixelgrid.v2:palette:width:height:frame_count:frame_delay_ms:pixels`.
+- `attributes` is a dictionary of text, such as `{"Background": "Blue"}`, with at most
+  2,000 characters in total. Nothing about a token can be edited after the mint.
+
+### Marketplace
+
+`buy` takes the price the buyer saw and fails if the offer has changed since. The
+royalty is the sale price times the exact basis-point rate, cut to 30 decimal
+places. The seller receives the rest. At a 100% royalty, a receiver other than the
+seller gets the full price. An offer ends with the ownership.
+
+The marketplace is an extension: XSC-0005 compliance depends only on the core
+surface above. It stays in this contract because a separate one would need an
+approval transaction before every first listing, which costs more than it saves.
 
 ## Account Identifiers
 
