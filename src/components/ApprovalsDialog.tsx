@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { useLoaded } from "../hooks/useLoaded";
 import { errorMessage, useTransaction } from "../hooks/useTransaction";
 import { useToasts } from "../hooks/useToasts";
+import { parseAddress } from "../lib/address";
 import { shortAddress } from "../lib/format";
 import {
   approve,
@@ -11,8 +12,8 @@ import {
   setApprovalForAll,
   type TokenMetadata
 } from "../lib/nft";
+import { AddressField } from "./AddressField";
 import { Dialog } from "./Dialog";
-import { Field } from "./Field";
 import { SnekLoader } from "./Snek";
 
 /** Lets an owner name accounts that may move this token, or all of their tokens here. */
@@ -38,6 +39,7 @@ type AccessProps = { token: TokenMetadata } & ReturnType<typeof useTransaction<"
 function TokenAccess({ token, busy, run }: AccessProps) {
   const { contract, tokenId } = token;
   const [address, setAddress] = useState("");
+  const account = parseAddress(address);
   const loadApproved = useCallback(() => getApproved(contract, tokenId).catch(() => ""), [contract, tokenId]);
   const { data: approved, reload } = useLoaded(loadApproved);
 
@@ -53,14 +55,17 @@ function TokenAccess({ token, busy, run }: AccessProps) {
       className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault();
-        void change(() => approve(contract, tokenId, address.trim()), "Access given");
+        if (account) void change(() => approve(contract, tokenId, account), "Access given");
       }}
     >
-      <Field label="This piece only" hint="One account at a time. A new one replaces the old one.">
-        <input className="control" value={address} onChange={(event) => setAddress(event.target.value)} placeholder="Xian address" />
-      </Field>
+      <AddressField
+        label="This piece only"
+        hint="One account at a time. A new one replaces the old one."
+        value={address}
+        onChange={setAddress}
+      />
       <div className="flex flex-wrap items-center gap-2">
-        <button type="submit" className="btn btn-sm" disabled={busy !== null || !address.trim()}>
+        <button type="submit" className="btn btn-sm" disabled={busy !== null || !account}>
           {busy === "token" && <SnekLoader />} Give access
         </button>
         {approved && (
@@ -86,10 +91,11 @@ function CollectionAccess({ token, busy, run }: AccessProps) {
   const [address, setAddress] = useState("");
   /** Access of the entered address, or null until it was checked. */
   const [allowed, setAllowed] = useState<boolean | null>(null);
-  const account = address.trim();
+  const account = parseAddress(address);
 
   async function check(event: React.FormEvent) {
     event.preventDefault();
+    if (!account) return;
     try {
       setAllowed(await isApprovedForAll(token.contract, token.owner, account));
     } catch (error) {
@@ -98,6 +104,7 @@ function CollectionAccess({ token, busy, run }: AccessProps) {
   }
 
   async function change(value: boolean) {
+    if (!account) return;
     const changed = await run(
       "collection",
       () => setApprovalForAll(token.contract, account, value),
@@ -108,17 +115,15 @@ function CollectionAccess({ token, busy, run }: AccessProps) {
 
   return (
     <form className="space-y-3 border-t border-line pt-6" onSubmit={check}>
-      <Field label="Everything you own in this collection" hint="Check an address first to see whether it has access.">
-        <input
-          className="control"
-          value={address}
-          onChange={(event) => {
-            setAddress(event.target.value);
-            setAllowed(null);
-          }}
-          placeholder="Xian address"
-        />
-      </Field>
+      <AddressField
+        label="Everything you own in this collection"
+        hint="Check an address first to see whether it has access."
+        value={address}
+        onChange={(value) => {
+          setAddress(value);
+          setAllowed(null);
+        }}
+      />
       <div className="flex flex-wrap items-center gap-2">
         {allowed === null ? (
           <button type="submit" className="btn btn-sm" disabled={busy !== null || !account}>Check access</button>

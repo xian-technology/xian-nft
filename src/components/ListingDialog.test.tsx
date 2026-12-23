@@ -6,6 +6,7 @@ import { ListingDialog } from "./ListingDialog";
 vi.mock("../hooks/useToasts", () => ({ useToasts: () => ({ push: vi.fn() }) }));
 
 const TOKEN = { contract: "con_art", tokenId: "one", name: "One", royaltyBps: 250 } as TokenMetadata;
+const FRIEND = "c".repeat(64);
 
 function open(listing: ListingInfo | null): string {
   return renderToString(<ListingDialog token={TOKEN} listing={listing} onClose={vi.fn()} onListed={vi.fn()} />);
@@ -19,9 +20,14 @@ describe("listing dialog", () => {
     expect(dialog).toMatch(/<button type="submit"[^>]*disabled/);
   });
   it("starts a price change from the exact current terms", () => {
-    const dialog = open({ seller: "a", currencyContract: "currency", price: "42.500000000000000001", reservedFor: "friend" });
+    const dialog = open({ seller: "a", currencyContract: "currency", price: "42.500000000000000001", reservedFor: FRIEND });
     expect(dialog).toContain('value="42.500000000000000001"');
-    expect(dialog).toContain('value="friend"');
+    expect(dialog).toContain(`value="${FRIEND}"`);
     expect(dialog).not.toMatch(/<button type="submit"[^>]*disabled/);
+  });
+  it("cannot reserve a piece for something that is no address", () => {
+    const dialog = open({ seller: "a", currencyContract: "currency", price: "1", reservedFor: "friend" });
+    expect(dialog).toContain("This is not a Xian address");
+    expect(dialog).toMatch(/<button type="submit"[^>]*disabled/);
   });
 });

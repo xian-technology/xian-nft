@@ -88,6 +88,13 @@ export function isPositiveDecimal(value: unknown): boolean {
   return parsed.intPart !== "0" || parsed.fracPart.length > 0;
 }
 
+/** Why `text` is not a price, or null when it is one. */
+export function priceProblem(text: string): string | null {
+  // Not read as 1.5: "1,000" would turn a thousand into one.
+  if (text.includes(",")) return "Use a point for decimals, like 1.5, and no commas.";
+  return isPositiveDecimal(text) ? null : "Enter a number above 0.";
+}
+
 /**
  * Compare two decimal strings. Returns -1 / 0 / 1.
  *

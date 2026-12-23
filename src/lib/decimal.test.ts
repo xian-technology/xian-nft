@@ -4,6 +4,7 @@ import {
   compareDecimal,
   formatPrice,
   isPositiveDecimal,
+  priceProblem,
   toDecimalString
 } from "./decimal";
 
@@ -78,5 +79,17 @@ describe("decimal helpers", () => {
       expect(formatPrice("1000000.000000001")).toBe("1000000.000000001");
       expect(formatPrice("1.234567890123")).toBe("1.234567890123");
     });
+  });
+});
+
+describe("priceProblem", () => {
+  it.each(["1.5", "0.000000000000000001", " 12 "])("accepts %s", (text) => {
+    expect(priceProblem(text)).toBeNull();
+  });
+  it.each(["0", "-1", "abc", ""])("asks for a number instead of '%s'", (text) => {
+    expect(priceProblem(text)).toBe("Enter a number above 0.");
+  });
+  it.each(["1,5", "1,000", "1,000.50"])("does not guess what %s means", (text) => {
+    expect(priceProblem(text)).toContain("Use a point for decimals");
   });
 });

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useTransaction } from "../hooks/useTransaction";
+import { parseAddress } from "../lib/address";
 import { changeMetadata, changeOperator, type ContractMetadata } from "../lib/nft";
+import { AddressField } from "./AddressField";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Dialog } from "./Dialog";
 import { Field } from "./Field";
@@ -26,7 +28,7 @@ export function OperatorPanel({ metadata, onClose, onChanged }: {
   const [edits, setEdits] = useState<Partial<Record<FieldKey, string>>>({});
   const [newOperator, setNewOperator] = useState("");
   const [confirming, setConfirming] = useState(false);
-  const target = newOperator.trim();
+  const target = parseAddress(newOperator);
 
   async function save(key: FieldKey, label: string) {
     const saved = await run(
@@ -38,6 +40,7 @@ export function OperatorPanel({ metadata, onClose, onChanged }: {
   }
 
   async function handOver() {
+    if (!target) return;
     const changed = await run(
       "operator",
       () => changeOperator(metadata.contract, target),
@@ -93,17 +96,13 @@ export function OperatorPanel({ metadata, onClose, onChanged }: {
         })}
       </div>
       <form
-        className="mt-7 flex items-end gap-2 border-t border-line pt-6"
+        className="mt-7 space-y-3 border-t border-line pt-6"
         onSubmit={(event) => {
           event.preventDefault();
-          setConfirming(true);
+          if (target) setConfirming(true);
         }}
       >
-        <div className="min-w-0 flex-1">
-          <Field label="Hand over to another account">
-            <input className="control" value={newOperator} onChange={(event) => setNewOperator(event.target.value)} placeholder="Xian address" />
-          </Field>
-        </div>
+        <AddressField label="Hand over to another account" value={newOperator} onChange={setNewOperator} />
         <button type="submit" className="btn" disabled={busy !== null || !target}>Hand over</button>
       </form>
     </Dialog>

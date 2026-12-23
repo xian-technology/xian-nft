@@ -1,6 +1,8 @@
 /** The details every new token needs, however its artwork was made. */
 
-import { suggestTokenId } from "./tokenId";
+import { normalizeXianRecipient } from "@xian-tech/client";
+import { parseAddress } from "./address";
+import { suggestTokenId, tokenIdProblem } from "./tokenId";
 
 /** What the creator typed. `null` means undecided: the form suggests a value. */
 export interface MintDraft {
@@ -35,7 +37,15 @@ export function resolveDraft(
     ...draft,
     contract: draft.contract?.trim() ?? defaults.contract,
     tokenId: draft.tokenId ?? suggestTokenId(draft.name),
-    to: draft.to.trim() || account,
-    royaltyReceiver: draft.royaltyReceiver.trim() || account
+    to: normalizeXianRecipient(draft.to) || account,
+    royaltyReceiver: normalizeXianRecipient(draft.royaltyReceiver) || account
   };
+}
+
+/** Why these details cannot be minted, or null. An empty token ID only means there is no name yet. */
+export function draftProblem(draft: MintDraft): string | null {
+  if (parseAddress(draft.to) === null) return "The first owner is not a Xian address.";
+  if (parseAddress(draft.royaltyReceiver) === null) return "The royalty receiver is not a Xian address.";
+  const tokenId = draft.tokenId ?? suggestTokenId(draft.name);
+  return tokenId ? tokenIdProblem(tokenId) : null;
 }

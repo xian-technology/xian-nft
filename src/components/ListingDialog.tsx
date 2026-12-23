@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useTransaction } from "../hooks/useTransaction";
-import { isPositiveDecimal, toDecimalString } from "../lib/decimal";
+import { parseAddress } from "../lib/address";
+import { priceProblem, toDecimalString } from "../lib/decimal";
 import { listForSale, type ListingInfo, type TokenMetadata } from "../lib/nft";
+import { AddressField } from "./AddressField";
 import { Dialog, DialogActions } from "./Dialog";
 import { Field } from "./Field";
 import { SnekLoader } from "./Snek";
@@ -17,7 +19,8 @@ export function ListingDialog({ token, listing, onClose, onListed }: {
   const [price, setPrice] = useState(listing?.price ?? "");
   const [reservedFor, setReservedFor] = useState(listing?.reservedFor ?? "");
   const name = token.name || token.tokenId;
-  const valid = isPositiveDecimal(price);
+  const problem = priceProblem(price);
+  const buyer = parseAddress(reservedFor);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -28,7 +31,7 @@ export function ListingDialog({ token, listing, onClose, onListed }: {
         contract: token.contract,
         tokenId: token.tokenId,
         price: exactPrice,
-        reservedFor: reservedFor.trim() || undefined
+        reservedFor: buyer || undefined
       }),
       { done: listing ? "Price changed" : "Listed for sale", detail: `${name} for ${exactPrice} XIAN`, failed: "Could not list" }
     );
@@ -54,25 +57,24 @@ export function ListingDialog({ token, listing, onClose, onListed }: {
               value={price}
               onChange={(event) => setPrice(event.target.value)}
               placeholder="0"
-              aria-invalid={price !== "" && !valid}
+              aria-invalid={price !== "" && problem !== null}
               required
               autoFocus
             />
             <span className="absolute top-1/2 right-4 -translate-y-1/2 text-sm font-semibold text-muted">XIAN</span>
           </div>
-          {price !== "" && !valid && <span className="block text-sm text-danger">Enter a number above 0.</span>}
+          {price !== "" && problem && <span className="block text-sm text-danger">{problem}</span>}
         </Field>
-        <Field label="Only for one buyer" optional hint="If you enter an address, nobody else can buy the piece.">
-          <input
-            className="control"
-            value={reservedFor}
-            onChange={(event) => setReservedFor(event.target.value)}
-            placeholder="Xian address"
-          />
-        </Field>
+        <AddressField
+          label="Only for one buyer"
+          optional
+          hint="If you enter an address, nobody else can buy the piece."
+          value={reservedFor}
+          onChange={setReservedFor}
+        />
         <DialogActions>
           <button type="button" className="btn" onClick={onClose} disabled={busy !== null}>Cancel</button>
-          <button type="submit" className="btn btn-primary" disabled={busy !== null || !valid}>
+          <button type="submit" className="btn btn-primary" disabled={busy !== null || problem !== null || buyer === null}>
             {busy && <SnekLoader />} {listing ? "Change price" : "List for sale"}
           </button>
         </DialogActions>

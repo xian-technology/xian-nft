@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { MintDraftState } from "../../hooks/useMintDraft";
 import { MAX_TOKEN_ID_LENGTH, ROYALTY_BPS_MAX } from "../../lib/constants";
-import { tokenIdProblem } from "../../lib/tokenId";
+import { draftProblem } from "../../lib/mintDraft";
+import { AddressField } from "../AddressField";
 import { Field } from "../Field";
 import { Notice } from "../Notice";
 import { SnekLoader } from "../Snek";
@@ -18,7 +19,7 @@ export function MintDetailsFields({ form, stage, advanced, blocked }: {
   blocked: string | null;
 }) {
   const { draft, update, details, account, choices, runsNone } = form;
-  const idProblem = details.tokenId && tokenIdProblem(details.tokenId);
+  const problem = blocked ?? draftProblem(draft);
 
   return (
     <div className="space-y-6">
@@ -76,22 +77,20 @@ export function MintDetailsFields({ form, stage, advanced, blocked }: {
               maxLength={MAX_TOKEN_ID_LENGTH}
             />
           </Field>
-          <Field label="First owner" hint="Leave empty to receive it yourself.">
-            <input
-              className="control"
-              value={draft.to}
-              onChange={(event) => update({ to: event.target.value })}
-              placeholder={account ?? "Your address"}
-            />
-          </Field>
-          <Field label="Who receives the royalty" hint="Leave empty to receive it yourself.">
-            <input
-              className="control"
-              value={draft.royaltyReceiver}
-              onChange={(event) => update({ royaltyReceiver: event.target.value })}
-              placeholder={account ?? "Your address"}
-            />
-          </Field>
+          <AddressField
+            label="First owner"
+            hint="Leave empty to receive it yourself."
+            value={draft.to}
+            onChange={(to) => update({ to })}
+            placeholder={account ?? "Your address"}
+          />
+          <AddressField
+            label="Who receives the royalty"
+            hint="Leave empty to receive it yourself."
+            value={draft.royaltyReceiver}
+            onChange={(royaltyReceiver) => update({ royaltyReceiver })}
+            placeholder={account ?? "Your address"}
+          />
           {advanced}
         </div>
       </details>
@@ -100,13 +99,13 @@ export function MintDetailsFields({ form, stage, advanced, blocked }: {
         <button
           type="submit"
           className="btn btn-primary min-h-13 w-full text-lg"
-          disabled={stage !== null || blocked !== null || !!idProblem}
+          disabled={stage !== null || problem !== null}
         >
           {stage !== null && <SnekLoader />}
           {stage ?? (account ? "Mint" : "Connect wallet to mint")}
         </button>
         <p className="text-center text-sm text-muted" role="status">
-          {blocked || idProblem || (details.tokenId ? `Will be minted as "${details.tokenId}"` : "Add a name to continue")}
+          {problem ?? (details.tokenId ? `Will be minted as "${details.tokenId}"` : "Add a name to continue")}
         </p>
       </div>
     </div>
