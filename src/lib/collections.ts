@@ -13,9 +13,10 @@ import { getContractMetadata, isXSC005, type ContractMetadata } from "./nft";
 import { KNOWN_COLLECTIONS, STORAGE_KEYS } from "./constants";
 import { getRpcEpoch, subscribeRpcEpoch } from "./xian";
 
-const verifiedCollections = new Set<string>();
+/** Checks that passed or still run, so parts of the page that load together share them. */
+const checks = new Map<string, Promise<boolean>>();
 subscribeRpcEpoch(() => {
-  verifiedCollections.clear();
+  checks.clear();
 });
 
 export function listSeedCollections(): string[] {
@@ -50,11 +51,12 @@ export function listAllKnownContracts(): string[] {
 }
 
 export async function verifyXSC005(contract: string): Promise<boolean> {
-  if (verifiedCollections.has(contract)) return true;
   const epoch = getRpcEpoch();
-  if (!(await isXSC005(contract)) || getRpcEpoch() !== epoch) return false;
-  verifiedCollections.add(contract);
-  return true;
+  const check = checks.get(contract) ?? isXSC005(contract);
+  checks.set(contract, check);
+  if ((await check) && getRpcEpoch() === epoch) return true;
+  if (checks.get(contract) === check) checks.delete(contract);
+  return false;
 }
 
 export async function loadCollections(): Promise<ContractMetadata[]> {

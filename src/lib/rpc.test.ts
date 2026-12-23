@@ -128,3 +128,42 @@ describe("live indexer wire format", () => {
     expect(await probeNode()).toBe("unreachable");
   });
 });
+
+describe("collection checks on a busy node", () => {
+  const BUSY = { status: 1, chi_used: 0, result: "Simulation capacity exceeded on this node; retry later" };
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function answer(...values: unknown[]) {
+    const fetch = vi.fn(async () => abciResponse(values.length > 1 ? values.shift() : values[0]));
+    vi.stubGlobal("fetch", fetch);
+    return fetch;
+  }
+
+  it("asks again when the node has no room for the check", async () => {
+    vi.useFakeTimers();
+    answer(BUSY, BUSY, { status: 0, result: true });
+    const check = verifyXSC005("con_busy");
+    await vi.runAllTimersAsync();
+    expect(await check).toBe(true);
+  });
+  it("gives up on a node that stays busy", async () => {
+    vi.useFakeTimers();
+    answer(BUSY);
+    const check = verifyXSC005("con_always_busy");
+    await vi.runAllTimersAsync();
+    expect(await check).toBe(false);
+  });
+  it("does not repeat a check that failed for another reason", async () => {
+    const fetch = answer({ status: 1, result: "Contract does not exist" });
+    expect(await verifyXSC005("con_missing")).toBe(false);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it("asks once when several parts of the page check the same contract", async () => {
+    const fetch = answer({ status: 0, result: true });
+    expect(await Promise.all([verifyXSC005("con_shared"), verifyXSC005("con_shared")])).toEqual([true, true]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});

@@ -1,4 +1,4 @@
-import { fixed } from "@xian-tech/client";
+import { fixed, SimulationError, type SimulateRequest } from "@xian-tech/client";
 /**
  * XSC-0005 contract bindings.
  *
@@ -104,10 +104,26 @@ async function sendNftCall(intent: CallIntent): Promise<SendCallResult> {
 
 /* ────────────────────── Reads ────────────────────── */
 
+/** Waits between tries when the node is busy. It runs only a few simulations at once. */
+const BUSY_NODE_WAITS_MS = [100, 200, 400, 800];
+
+async function simulateWhenFree(request: SimulateRequest): Promise<unknown> {
+  for (const wait of BUSY_NODE_WAITS_MS) {
+    try {
+      return await getClient().call(request);
+    } catch (error) {
+      if (!(error instanceof SimulationError && error.message.includes("retry later"))) throw error;
+    }
+    // The random part keeps checks that collided from colliding again.
+    await new Promise((resolve) => setTimeout(resolve, wait * (1 + Math.random())));
+  }
+  return getClient().call(request);
+}
+
 export async function isXSC005(contract: string): Promise<boolean> {
   if (!contract) return false;
   try {
-    const result = await getClient().call({
+    const result = await simulateWhenFree({
       sender: "0".repeat(64),
       contract: XSC005_CHECKER,
       function: "is_XSC005",
