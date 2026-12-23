@@ -104,7 +104,8 @@ jobs:
 
       - name: Audit locked Python dependencies
         working-directory: xian-nft
-        run: uvx --from uv==0.13.10 uv audit --frozen
+        # Pillow's ImageMath, which nothing here imports. Fails again once a fix is out.
+        run: uvx --from uv==0.13.10 uv audit --frozen --ignore-until-fixed GHSA-rr9w-vmjp-9cg9
 
       - name: Sync Python dependencies
         working-directory: xian-nft
