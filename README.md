@@ -65,6 +65,8 @@ uv run --group deploy python scripts/bootstrap_nft.py
   - **Draw** uses the XSC-0005 PixelGrid extension: a pixel editor for mouse,
     touch and keyboard with fill, undo, a palette of up to 64 colors and
     animation frames. Artwork and colors are stored in one transaction.
+  - Artists who work with files or scripts can mint from the command line or from
+    Python instead, through the [client](client/README.md).
   - **Upload** takes images, video, sound, text and JSON. Files up to about 70 KB
     take one transaction; larger ones, up to about 700 KB, one per part.
   - **Add a collection** checks any contract through `con_xsc005.is_XSC005`.
@@ -142,6 +144,8 @@ uv run --group deploy python scripts/bootstrap_nft.py
 
 - `contracts/` — XSC-0005 interface checker and reference NFT collection /
   marketplace contract.
+- `client/` — Python package and `xian-nft-mint` command that mint image files as
+  pixel art with the artist's own account. See [client/README.md](client/README.md).
 - `scripts/` — `bootstrap_nft.py` post-genesis bootstrap, `mock-rpc.mjs` mock
   RPC for UI development, `verify-localnet.py` local VM contract verification.
 - `src/components/` — reusable UI: artwork, cards, dialogs, header, …;
@@ -229,6 +233,7 @@ Each deployment supplies its simulated chi plus the SDK margin (the bundle's
 `default_chi` is manifest information; supplying it would pay half of the unused
 chi). Use `--bundle` to select another validated bundle. Product-specific
 constructor settings remain in the bootstrap script. The `deploy` group includes
+the repo's own client, which shares the signing code,
 `xian-tech-cli>=0.5.0,<0.6` for shared validation and `xian-tech-py[hybrid]>=0.8.0,<0.9` for source
 submission.
 

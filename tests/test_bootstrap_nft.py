@@ -64,7 +64,7 @@ def test_invalid_bundle_fails_before_client_creation(bundle_copy, monkeypatch, d
         bundle_copy.write_text(json.dumps(manifest))
     monkeypatch.setattr(sys, "argv", ["bootstrap", "--bundle", str(bundle_copy)])
     monkeypatch.setattr(
-        bootstrap, "_require_wallet", lambda: SimpleNamespace(public_key="operator")
+        bootstrap, "wallet_from_environment", lambda: SimpleNamespace(public_key="operator")
     )
 
     def forbidden_client(*args, **kwargs):
@@ -82,7 +82,7 @@ def test_checker_and_collection_cannot_share_a_deployment_target(bundle_copy, mo
         ["bootstrap", "--bundle", str(bundle_copy), "--collection-contract", "con_xsc005"],
     )
     monkeypatch.setattr(
-        bootstrap, "_require_wallet", lambda: SimpleNamespace(public_key="operator")
+        bootstrap, "wallet_from_environment", lambda: SimpleNamespace(public_key="operator")
     )
 
     def forbidden_client(*args, **kwargs):
@@ -106,8 +106,7 @@ def test_deploy_uses_exact_validated_source_and_skips_existing(bundle_copy):
                 submitted=True,
                 admission="unknown",
                 finalized=True,
-                receipt=SimpleNamespace(success=True),
-                tx_hash="test",
+                receipt=SimpleNamespace(success=True, tx_hash="test"),
             )
         ),
     )
@@ -127,19 +126,31 @@ def test_missing_deploy_receipt_is_not_reported_as_success():
         submitted=True, admission="accepted", finalized=True, receipt=None, message=None
     )
     with pytest.raises(RuntimeError, match="execution receipt was unavailable"):
-        bootstrap._ensure_submission_succeeded(submission, "Deploy")
+        bootstrap.require_success(submission, "Deploy")
+
+
+def test_a_failed_execution_is_an_error():
+    submission = SimpleNamespace(
+        finalized=True, receipt=SimpleNamespace(success=False, message="Out of chi")
+    )
+    with pytest.raises(RuntimeError, match="Deploy failed: Out of chi"):
+        bootstrap.require_success(submission, "Deploy")
 
 
 @pytest.mark.parametrize(
     ("submitted", "admission", "message"),
-    [(True, "rejected", "was rejected"), (False, "unknown", "was not submitted")],
+    [
+        (True, "rejected", "was rejected"),
+        (False, "unknown", "was not submitted"),
+        (True, "accepted", "was not finalized"),
+    ],
 )
 def test_refused_deploy_has_no_execution_outcome(submitted, admission, message):
     submission = SimpleNamespace(
         submitted=submitted, admission=admission, finalized=False, receipt=None, message=None
     )
     with pytest.raises(RuntimeError, match=message):
-        bootstrap._ensure_submission_succeeded(submission, "Deploy")
+        bootstrap.require_success(submission, "Deploy")
 
 
 # A paid-metered chain caps each transaction at 200,000 chi by default; a deploy
@@ -169,7 +180,7 @@ def test_hybrid_bootstrap_preserves_original_owner(tmp_path, monkeypatch):
     monkeypatch.setenv("XIAN_BACKUP_PASSWORD", "backup test password")
     monkeypatch.setenv("XIAN_CHAIN_ID", "local-test")
     monkeypatch.delenv("XIAN_WALLET_PRIVATE_KEY", raising=False)
-    assert bootstrap._require_wallet().public_key == legacy.public_key
+    assert bootstrap.wallet_from_environment().public_key == legacy.public_key
     monkeypatch.setenv("XIAN_WALLET_PRIVATE_KEY", legacy.private_key)
     with pytest.raises(ValueError, match="exactly one"):
-        bootstrap._require_wallet()
+        bootstrap.wallet_from_environment()

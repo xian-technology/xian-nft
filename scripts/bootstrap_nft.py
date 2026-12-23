@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from xian_cli.contract_bundles import read_contract_source_from_bundle, validate_contract_bundle
-from xian_py import Wallet, Xian
-from xian_py.models import TransactionSubmission
+from xian_nft.chain import require_success, wallet_from_environment
+from xian_py import Xian
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_BUNDLE = ROOT / "contract-bundle.json"
@@ -23,36 +23,6 @@ def _env_str(name: str, default: str) -> str:
     return stripped if stripped else default
 
 
-def _require_wallet() -> Wallet:
-    from xian_py.signers import load_signing_wallet
-
-    backup = os.environ.get("XIAN_ACTIVE_BACKUP_FILE")
-    return load_signing_wallet(
-        private_key=os.environ.get("XIAN_WALLET_PRIVATE_KEY"),
-        active_backup_file=backup,
-        policy_version=os.environ.get("XIAN_ACCOUNT_POLICY_VERSION") if backup else None,
-        backup_password=os.environ.get("XIAN_BACKUP_PASSWORD") if backup else None,
-        chain_id=os.environ.get("XIAN_CHAIN_ID"),
-    )
-
-
-def _ensure_submission_succeeded(
-    submission: TransactionSubmission,
-    action: str,
-) -> TransactionSubmission:
-    if submission.finalized and submission.receipt is not None:
-        if not submission.receipt.success:
-            raise RuntimeError(f"{action} failed: {submission.receipt.message}")
-        return submission
-    if submission.admission == "rejected":
-        raise RuntimeError(f"{action} was rejected: {submission.message}")
-    if not submission.submitted:
-        raise RuntimeError(f"{action} was not submitted: {submission.message}")
-    if not submission.finalized:
-        raise RuntimeError(f"{action} was not finalized: {submission.message}")
-    raise RuntimeError(f"{action} execution receipt was unavailable")
-
-
 def _deploy_if_missing(
     client: Xian,
     *,
@@ -64,7 +34,7 @@ def _deploy_if_missing(
     if client.get_contract_source(name) is not None:
         return {"contract": name, "action": "skipped", "reason": "already_exists"}
 
-    submission = _ensure_submission_succeeded(
+    receipt = require_success(
         client.deploy_contract(
             name=name,
             source=source,
@@ -75,7 +45,7 @@ def _deploy_if_missing(
         ),
         f"deploy {name}",
     )
-    return {"contract": name, "action": "deployed", "tx_hash": submission.tx_hash}
+    return {"contract": name, "action": "deployed", "tx_hash": receipt.tx_hash}
 
 
 def _build_plan(args: argparse.Namespace, operator_address: str) -> list[dict[str, Any]]:
@@ -180,7 +150,7 @@ def _build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     parser = _build_parser()
     args = parser.parse_args()
-    wallet = None if args.dry_run else _require_wallet()
+    wallet = None if args.dry_run else wallet_from_environment()
     operator_address = (
         wallet.public_key if wallet is not None else _env_str("XIAN_NFT_OPERATOR", "<wallet>")
     )
