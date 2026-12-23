@@ -13,11 +13,11 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
     <div
       role="group"
       aria-label={label}
-      className="notch relative grid auto-cols-fr grid-flow-col bg-base-200 p-1 [--n:4px]"
+      className="relative grid auto-cols-fr grid-flow-col bg-base-200 p-1"
     >
       <span className="absolute inset-1" aria-hidden="true">
         <span
-          className="segment-thumb notch block h-full bg-base-content [--n:3px]"
+          className="segment-thumb block h-full bg-base-content"
           style={{ width: share, translate: `${active * 100}% 0` }}
         />
       </span>
