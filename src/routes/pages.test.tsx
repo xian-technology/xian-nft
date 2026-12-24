@@ -146,6 +146,21 @@ describe("create", () => {
     expect(options(open("/create"))).toEqual(["con_one"]);
     COLLECTIONS[0].openMinting = false;
   });
+  it("says beside the button why the chosen collection refuses the artist", () => {
+    const REASON = /Only bbbbbb…bbbb, who runs .?&quot;con_one.?&quot;, can mint into it\./;
+    const page = (address: string) => open(address).replace(/<!-- -->/g, "");
+    const closed = "/create?collection=con_one";
+    expect(page(closed)).not.toMatch(REASON); // Whose wallet will it be?
+    chain.account = ME;
+    expect(page(closed)).toMatch(REASON);
+    expect(page(closed)).not.toContain("Draw something first");
+    expect(page("/create")).not.toMatch(REASON);
+    chain.account = "c".repeat(64);
+    expect(page("/create")).toMatch(REASON); // Nothing is open to them.
+    COLLECTIONS[0].openMinting = true;
+    expect(page(closed)).not.toMatch(REASON);
+    COLLECTIONS[0].openMinting = false;
+  });
 });
 
 describe("activity", () => {

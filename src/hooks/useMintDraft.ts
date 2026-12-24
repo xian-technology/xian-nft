@@ -17,21 +17,21 @@ export interface MintDraftState {
   /** Collections the visitor can mint into, or all when there is none. */
   choices: ContractMetadata[];
   hasNone: boolean;
+  /** Why the chosen collection turns this account away, or null. */
+  refusal: string | null;
 }
 
-function canMint({ operator, openMinting }: ContractMetadata, account: string | null): boolean {
-  return openMinting || isSameAddress(operator, account);
+function mintRefusal({ contract, operator, openMinting }: ContractMetadata, account: string | null): string | null {
+  if (openMinting || isSameAddress(operator, account)) return null;
+  return `Only ${shortAddress(operator)}, who runs "${contract}", can mint into it.`;
 }
 
 /** Stops before the first wallet request if the collection would refuse the mint. */
 async function assertCanMint(contract: string, account: string): Promise<void> {
   const collection = await getContractMetadata(contract);
   if (!collection) throw new Error(`"${contract}" is not an XSC-0005 collection on this network.`);
-  if (!canMint(collection, account)) {
-    throw new Error(
-      `Only ${shortAddress(collection.operator)}, who runs "${contract}", can mint into it.`
-    );
-  }
+  const refusal = mintRefusal(collection, account);
+  if (refusal) throw new Error(refusal);
 }
 
 /** The shared half of both mint forms: details, defaults, checks and submission. */
@@ -45,10 +45,11 @@ export function useMintDraft() {
   const [stage, setStage] = useState("");
 
   const { account } = wallet;
-  const mintable = collections.filter((collection) => canMint(collection, account));
+  const mintable = collections.filter((collection) => !mintRefusal(collection, account));
   // Without a wallet we don't know yet which collections are theirs.
   const choices = account && mintable.length > 0 ? mintable : collections;
   const details = resolveDraft(draft, { contract: choices[0]?.contract ?? "", account });
+  const chosen = collections.find(({ contract }) => contract === details.contract);
 
   /**
    * Checks the details, runs `send`, and opens the new token. Without a
@@ -75,7 +76,8 @@ export function useMintDraft() {
     details,
     account,
     choices,
-    hasNone: !!account && !loading && mintable.length === 0
+    hasNone: !!account && !loading && mintable.length === 0,
+    refusal: account && chosen ? mintRefusal(chosen, account) : null
   };
   return { form, mint, stage: busy ? stage : null };
 }

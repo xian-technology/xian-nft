@@ -19,8 +19,8 @@ export function MintDetailsFields({ form, stage, advanced, blocked }: {
   /** Why this artwork cannot be minted yet. */
   blocked: string | null;
 }) {
-  const { draft, update, details, account, choices, hasNone } = form;
-  const problem = blocked ?? draftProblem(draft);
+  const { draft, update, details, account, choices, hasNone, refusal } = form;
+  const problem = refusal ?? blocked ?? draftProblem(draft);
 
   return (
     <div className="space-y-6">
