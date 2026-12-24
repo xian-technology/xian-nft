@@ -1,5 +1,5 @@
 import { Dialog, DialogActions } from "./Dialog";
-import { SnekLoader } from "./Snek";
+import { WalletAction } from "./WalletAction";
 
 /** Asks before something that cannot be undone. */
 export function ConfirmDialog({ title, description, action, busy, onConfirm, onClose }: {
@@ -17,7 +17,7 @@ export function ConfirmDialog({ title, description, action, busy, onConfirm, onC
           Cancel
         </button>
         <button type="button" className="btn btn-danger" onClick={onConfirm} disabled={busy}>
-          {busy && <SnekLoader />} {action}
+          <WalletAction busy={busy}>{action}</WalletAction>
         </button>
       </DialogActions>
     </Dialog>

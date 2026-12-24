@@ -6,7 +6,7 @@ import { AddressField } from "./AddressField";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Dialog } from "./Dialog";
 import { Field } from "./Field";
-import { SnekLoader } from "./Snek";
+import { WalletAction } from "./WalletAction";
 
 const FIELDS = [
   { key: "collection_name", value: "name", label: "Name" },
@@ -98,7 +98,7 @@ export function OperatorPanel({ metadata, onClose, onChanged }: {
                 </Field>
               </div>
               <button type="submit" className="btn" disabled={busy !== null || text === metadata[value]}>
-                {busy === key ? <SnekLoader /> : "Save"}
+                <WalletAction busy={busy === key}>Save</WalletAction>
               </button>
             </form>
           );
@@ -140,7 +140,7 @@ function MintingAccess({ open, disabled, saving, onChange }: {
         <p className="text-sm text-muted">{text}</p>
       </div>
       <button type="button" className="btn" disabled={disabled} onClick={() => onChange(!open)}>
-        {saving && <SnekLoader />} {action}
+        <WalletAction busy={saving}>{action}</WalletAction>
       </button>
     </div>
   );

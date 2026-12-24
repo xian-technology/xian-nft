@@ -6,7 +6,7 @@ import { listForSale, type ListingInfo, type TokenMetadata } from "../lib/nft";
 import { AddressField } from "./AddressField";
 import { Dialog, DialogActions } from "./Dialog";
 import { Field } from "./Field";
-import { SnekLoader } from "./Snek";
+import { WalletAction } from "./WalletAction";
 
 export function ListingDialog({ token, listing, onClose, onListed }: {
   token: TokenMetadata;
@@ -75,7 +75,7 @@ export function ListingDialog({ token, listing, onClose, onListed }: {
         <DialogActions>
           <button type="button" className="btn" onClick={onClose} disabled={busy !== null}>Cancel</button>
           <button type="submit" className="btn btn-primary" disabled={busy !== null || problem !== null || buyer === null}>
-            {busy && <SnekLoader />} {listing ? "Change price" : "List for sale"}
+            <WalletAction busy={busy !== null}>{listing ? "Change price" : "List for sale"}</WalletAction>
           </button>
         </DialogActions>
       </form>

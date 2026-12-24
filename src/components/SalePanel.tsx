@@ -11,6 +11,7 @@ import { BuyDialog } from "./BuyDialog";
 import { ListingDialog } from "./ListingDialog";
 import { Price } from "./Price";
 import { SnekLoader } from "./Snek";
+import { WalletAction } from "./WalletAction";
 
 interface SalePanelProps {
   token: TokenMetadata;
@@ -100,7 +101,7 @@ function Selling({ token, listing, onChanged }: { token: TokenMetadata; listing:
         Change price
       </button>
       <button type="button" className="btn bg-panel" onClick={cancel} disabled={busy !== null}>
-        {busy && <SnekLoader />} Cancel listing
+        <WalletAction busy={busy !== null}>Cancel listing</WalletAction>
       </button>
       {changing && (
         <ListingDialog token={token} listing={listing} onClose={() => setChanging(false)} onListed={onChanged} />

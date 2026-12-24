@@ -10,7 +10,7 @@ import { isXSC005 } from "../../lib/nft";
 import { collectionPath } from "../../lib/routes";
 import { pieces } from "../CollectionCard";
 import { Field } from "../Field";
-import { SnekLoader } from "../Snek";
+import { WalletAction } from "../WalletAction";
 
 export function RegisterCollection() {
   const navigate = useNavigate();
@@ -38,7 +38,7 @@ export function RegisterCollection() {
             <input className="control text-lg" value={value} onChange={(event) => setValue(event.target.value)} placeholder="con_my_collection" required />
           </Field>
           <button type="submit" className="btn btn-primary" disabled={busy !== null || !contract}>
-            {busy && <SnekLoader />} Add collection
+            <WalletAction busy={busy !== null}>Add collection</WalletAction>
           </button>
         </form>
         <OwnCollections />

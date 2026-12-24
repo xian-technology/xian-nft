@@ -8,6 +8,7 @@ import { Dialog, DialogActions } from "./Dialog";
 import { PixelBurst } from "./PixelBurst";
 import { Price } from "./Price";
 import { SnekLoader } from "./Snek";
+import { WalletAction } from "./WalletAction";
 import { TokenMedia } from "./TokenMedia";
 
 const STEPS: { key: BuyStep; label: string; hint: string }[] = [
@@ -84,7 +85,7 @@ export function BuyDialog({ token, listing, onClose, onChanged }: {
       <DialogActions>
         <button type="button" className="btn" onClick={onClose} disabled={busy !== null}>Cancel</button>
         <button type="button" className="btn btn-primary" onClick={buy} disabled={busy !== null}>
-          {busy ? <><SnekLoader /> Check your wallet</> : "Buy now"}
+          <WalletAction busy={busy !== null}>Buy now</WalletAction>
         </button>
       </DialogActions>
     </Dialog>

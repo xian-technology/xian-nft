@@ -4,7 +4,7 @@ import { MAX_PROOF_LENGTH } from "../lib/constants";
 import { proveOwnership, type TokenMetadata } from "../lib/nft";
 import { Dialog, DialogActions } from "./Dialog";
 import { Field } from "./Field";
-import { SnekLoader } from "./Snek";
+import { WalletAction } from "./WalletAction";
 
 /** Lets an owner attach a public proof string to their token (`prove_ownership`). */
 export function ProofDialog({ token, onClose, onSaved }: {
@@ -48,7 +48,7 @@ export function ProofDialog({ token, onClose, onSaved }: {
         <DialogActions>
           <button type="button" className="btn" onClick={onClose} disabled={busy !== null}>Cancel</button>
           <button type="submit" className="btn btn-primary" disabled={busy !== null}>
-            {busy && <SnekLoader />} Save proof
+            <WalletAction busy={busy !== null}>Save proof</WalletAction>
           </button>
         </DialogActions>
       </form>

@@ -14,7 +14,7 @@ import {
 } from "../lib/nft";
 import { AddressField } from "./AddressField";
 import { Dialog } from "./Dialog";
-import { SnekLoader } from "./Snek";
+import { WalletAction } from "./WalletAction";
 
 /** Lets an owner name accounts that may move this token, or all of their tokens here. */
 export function ApprovalsDialog({ token, onClose }: { token: TokenMetadata; onClose: () => void }) {
@@ -66,7 +66,7 @@ function TokenAccess({ token, busy, run }: AccessProps) {
       />
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" className="btn btn-sm" disabled={busy !== null || !account}>
-          {busy === "token" && <SnekLoader />} Give access
+          <WalletAction busy={busy === "token"}>Give access</WalletAction>
         </button>
         {approved && (
           <>
@@ -131,7 +131,7 @@ function CollectionAccess({ token, busy, run }: AccessProps) {
           <>
             <span className="text-sm">{allowed ? "Has access" : "No access"}</span>
             <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => void change(!allowed)}>
-              {busy === "collection" && <SnekLoader />} {allowed ? "Remove access" : "Give access"}
+              <WalletAction busy={busy === "collection"}>{allowed ? "Remove access" : "Give access"}</WalletAction>
             </button>
           </>
         )}

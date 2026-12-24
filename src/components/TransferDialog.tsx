@@ -4,7 +4,7 @@ import { parseAddress } from "../lib/address";
 import { transfer, type TokenMetadata } from "../lib/nft";
 import { Dialog, DialogActions } from "./Dialog";
 import { AddressField } from "./AddressField";
-import { SnekLoader } from "./Snek";
+import { WalletAction } from "./WalletAction";
 
 export function TransferDialog({ token, onClose, onTransferred }: {
   token: TokenMetadata;
@@ -41,7 +41,7 @@ export function TransferDialog({ token, onClose, onTransferred }: {
         <DialogActions>
           <button type="button" className="btn" onClick={onClose} disabled={busy !== null}>Cancel</button>
           <button type="submit" className="btn btn-primary" disabled={busy !== null || !recipient}>
-            {busy && <SnekLoader />} Send
+            <WalletAction busy={busy !== null}>Send</WalletAction>
           </button>
         </DialogActions>
       </form>
