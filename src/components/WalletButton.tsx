@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, Wallet } from "lucide-react";
+import { ChevronDown, LogOut, Wallet } from "lucide-react";
 import { useWallet } from "../hooks/useWallet";
 import { shortAddress } from "../lib/format";
 import { Avatar } from "./Avatar";
@@ -9,7 +9,7 @@ import { SnekLoader } from "./Snek";
 
 export function WalletButton() {
   const wallet = useWallet();
-  if (wallet.account) return <AccountMenu account={wallet.account} chainId={wallet.chainId} />;
+  if (wallet.account) return <AccountMenu account={wallet.account} chainId={wallet.chainId} onDisconnect={wallet.disconnect} />;
 
   const label = wallet.info?.locked ? "Unlock wallet" : "Connect wallet";
   return (
@@ -20,7 +20,11 @@ export function WalletButton() {
   );
 }
 
-function AccountMenu({ account, chainId }: { account: string; chainId: string | null }) {
+function AccountMenu({ account, chainId, onDisconnect }: {
+  account: string;
+  chainId: string | null;
+  onDisconnect: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
 
@@ -69,6 +73,13 @@ function AccountMenu({ account, chainId }: { account: string; chainId: string | 
             <CopyButton value={account} label="your address">Copy address</CopyButton>
             {chainId && <p className="pb-1.5 text-muted">Network: {chainId}</p>}
           </div>
+          <button
+            type="button"
+            className="mt-1.5 flex min-h-11 w-full items-center gap-2 border-t border-line px-4 font-semibold hover:bg-base-200 focus-visible:-outline-offset-2"
+            onClick={onDisconnect}
+          >
+            <LogOut size={16} /> Disconnect
+          </button>
         </div>
       )}
     </div>

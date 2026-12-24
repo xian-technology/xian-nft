@@ -4,7 +4,7 @@ import { useToasts } from "./useToasts";
 /** The wallet's own words, and what they mean for the person at the screen. */
 const WALLET_MESSAGES = new Map([
   ["user rejected the request", "You declined the request in your wallet."],
-  ["wallet is locked", "Your wallet is locked. Open the wallet extension and unlock it, then try again."]
+  ["wallet is locked", "Your wallet is locked. Open the wallet and unlock it, then try again."]
 ]);
 
 export function explain(message: string): string {

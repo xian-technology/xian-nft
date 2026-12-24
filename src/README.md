@@ -17,7 +17,7 @@ TypeScript + Tailwind + daisyUI).
   `useDrawing` (create forms), `useCollection(s)`, `useToken`, `useProfile`.
 - `lib/` — service layer:
   - `xian.ts` — RPC client and epoch invalidation.
-  - `wallet.ts` — injected wallet wrapper (`xian_sendCall` etc.).
+  - `wallet.ts` — wallet wrapper (`xian_sendCall` etc.).
   - `nft.ts` — full XSC-0005 surface (reads + writes).
   - `pixelgrid.ts` — PixelGrid palette / frame encoding and canvas decoding.
   - `market.ts` — sorting, filters, and who can buy or manage a piece.

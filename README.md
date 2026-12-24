@@ -96,7 +96,7 @@ uv run --group deploy python scripts/bootstrap_nft.py
 - **Icons**: lucide-react
 - **Contracts**: XSC-0005 checker and reference collection in `contracts/`
 - **Bootstrap**: `scripts/bootstrap_nft.py`
-- **Blockchain**: `@xian-tech/client` (RPC), `@xian-tech/provider` injected wallet API
+- **Blockchain**: `@xian-tech/client` (RPC), `@xian-tech/web-kit` wallet connection (browser extension or WalletConnect)
 - **Indexer**: direct `/abci_query` calls for `listEvents` / `recent_events` (falls back gracefully if unavailable)
 
 ## Principles
@@ -152,7 +152,7 @@ uv run --group deploy python scripts/bootstrap_nft.py
   `create/` holds the drawing and upload forms.
 - `src/routes/` — one file per page (Home, Market, Collections, …).
 - `src/hooks/` — wallet, toasts, transactions, and loading of page data.
-- `src/lib/` — service layer: RPC client (`xian.ts`), injected wallet wrapper
+- `src/lib/` — service layer: RPC client (`xian.ts`), wallet wrapper
   (`wallet.ts`), full XSC-0005 surface (`nft.ts`), token discovery, collection
   registry, activity feed, media rendering, indexer helpers, formatting,
   hashing, URL normalization, and constants.
@@ -184,7 +184,7 @@ PixelSnek talks to any XSC-0005 collection via:
   `content_chunks`, `token_count`.
 - **Pure simulations** (`call`): `is_XSC005(contract)` on `con_xsc005`, and
   `token_metadata(token_id)` for collections that store their tokens in another way.
-- **Writes** (via injected wallet): `mint`, `mint_pixel_grid`, `set_content_chunk`,
+- **Writes** (via the connected wallet): `mint`, `mint_pixel_grid`, `set_content_chunk`,
   `transfer`, `approve`, `revoke`, `set_approval_for_all`, `list_for_sale`,
   `cancel_listing`, `buy`, `burn`, `like`, `prove_ownership`, `change_metadata`,
   `change_operator`, plus a `currency` `approve` step before `buy`.
@@ -207,7 +207,9 @@ npm run dev
 ```
 
 For a built preview, set the variable for both `npm run build` and
-`npm run preview`. Connect a browser wallet on the same chain for signed actions.
+`npm run preview`. Connect a wallet on the same chain for signed actions, as browser extension or on
+your phone. `VITE_WALLETCONNECT_PROJECT_ID` replaces the shared Xian project ID at build
+time; set it empty to offer only the extension.
 
 To work on the interface without a node, start the mock network and point the
 app at it. It has sample art and activity, and does not store transactions.

@@ -84,6 +84,13 @@
 @layer base {
   html {
     scroll-padding-top: 5rem;
+    /* The wallet dialog of @xian-tech/web-kit. */
+    --xian-connect-surface: var(--color-panel);
+    --xian-connect-text: var(--color-base-content);
+    --xian-connect-muted: var(--color-muted);
+    --xian-connect-line: var(--color-line);
+    --xian-connect-radius: 0;
+    --xian-connect-font: var(--font-sans);
   }
   body {
     background: var(--color-base-100);
