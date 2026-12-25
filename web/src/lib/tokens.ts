@@ -8,7 +8,7 @@
  * for tiny demos, ruinous at any real scale.
  */
 
-import { listEventsPaged, listEvents } from "./rpc";
+import { listEventsPaged, listEvents, type IndexedEvent } from "./rpc";
 import {
   getListingInfo,
   getTokenMetadata,
@@ -87,71 +87,33 @@ export async function loadTokensByIds(
   return results.filter((t): t is TokenWithListing => t != null);
 }
 
-/**
- * Indexer-driven discovery of tokens involving an account, scoped to one
- * collection: those it ever received, sent or minted for somebody else.
- * Falls back to an empty list if the indexer is offline.
- *
- * Far cheaper than scanning every token in the collection. Returns
- * unique token IDs sorted by most-recent transfer first.
- */
-export async function listTokenIdsTouchingAccount(
-  contract: string,
-  account: string,
-  limit = INDEXER_EVENT_MAX_ITEMS
-): Promise<string[]> {
-  if (!account) return [];
-  try {
-    const events = await listEventsPaged(contract, "Transfer", { maxItems: limit });
-    const ids: string[] = [];
-    const seen = new Set<string>();
-    // Walk most-recent-first using block_height when present, else insertion order.
-    const sorted = [...events].sort(
-      (a, b) => (b.block_height ?? 0) - (a.block_height ?? 0)
-    );
-    for (const evt of sorted) {
-      const data = evt.data;
-      if (!data || typeof data.token_id !== "string") continue;
-      const minter = data.from === "" ? evt.caller : undefined;
-      if (![data.to, data.from, minter].some((address) => isSameAddress(address, account))) continue;
-      const id = data.token_id;
-      if (seen.has(id)) continue;
-      seen.add(id);
-      ids.push(id);
-    }
-    return ids;
-  } catch {
-    return [];
-  }
+/** The token IDs that the events name, each once, the newest event first. */
+function newestTokenIds(events: IndexedEvent[]): string[] {
+  const ids = [...events]
+    .sort((a, b) => (b.block_height ?? 0) - (a.block_height ?? 0))
+    .map((event) => event.data?.token_id)
+    .filter((id) => typeof id === "string");
+  return [...new Set(ids)];
 }
 
 /**
- * Recently-listed tokens across a collection, sorted by block height.
- * Falls back to empty if the indexer is offline.
+ * Indexer-driven discovery of tokens involving an account, scoped to one
+ * collection: those it ever received, sent or minted for somebody else.
+ * Empty when the indexer is offline.
+ *
+ * Far cheaper than scanning every token in the collection.
  */
-export async function listRecentListings(
-  contract: string,
-  limit = 50
-): Promise<string[]> {
-  try {
-    const events = await listEvents(contract, "TokenListed", limit);
-    const ids: string[] = [];
-    const seen = new Set<string>();
-    const sorted = [...events].sort(
-      (a, b) => (b.block_height ?? 0) - (a.block_height ?? 0)
-    );
-    for (const evt of sorted) {
-      const data = evt.data;
-      if (!data || typeof data.token_id !== "string") continue;
-      const id = data.token_id;
-      if (seen.has(id)) continue;
-      seen.add(id);
-      ids.push(id);
-    }
-    return ids;
-  } catch {
-    return [];
-  }
+export async function listTokenIdsTouchingAccount(contract: string, account: string): Promise<string[]> {
+  const events = await listEventsPaged(contract, "Transfer");
+  return newestTokenIds(events.filter(({ data, caller }) => {
+    const minter = data?.from === "" ? caller : undefined;
+    return [data?.to, data?.from, minter].some((address) => isSameAddress(address, account));
+  }));
+}
+
+/** Tokens of a collection that were listed last. Empty when the indexer is offline. */
+export async function listRecentListings(contract: string, limit = 50): Promise<string[]> {
+  return newestTokenIds(await listEvents(contract, "TokenListed", limit));
 }
 
 /**
