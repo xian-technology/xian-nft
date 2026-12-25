@@ -30,9 +30,10 @@ flowchart LR
 Frontend:
 
 ```bash
+cd web
 npm install
 npm run dev      # http://localhost:5180
-npm run build    # production bundle in dist/
+npm run build    # production bundle in web/dist/
 ```
 
 Deploy the product contracts onto an existing chain:
@@ -146,17 +147,21 @@ uv run --group deploy python scripts/bootstrap_nft.py
   marketplace contract.
 - `client/` — Python package and `xian-nft-mint` command that mint image files as
   pixel art with the artist's own account. See [client/README.md](client/README.md).
-- `scripts/` — `bootstrap_nft.py` post-genesis bootstrap, `mock-rpc.mjs` mock
-  RPC for UI development, `verify-localnet.py` local VM contract verification.
-- `src/components/` — reusable UI: artwork, cards, dialogs, header, …;
+- `scripts/` — `bootstrap_nft.py` post-genesis bootstrap, `verify-localnet.py`
+  local VM contract verification.
+- `web/` — the PixelSnek website. All `npm` commands run here. See
+  [web/src/README.md](web/src/README.md).
+- `web/scripts/` — `mock-rpc.mjs` mock RPC for UI development, `preview-rpc.ts`
+  RPC proxy for browser previews.
+- `web/src/components/` — reusable UI: artwork, cards, dialogs, header, …;
   `create/` holds the drawing and upload forms.
-- `src/routes/` — one file per page (Home, Market, Collections, …).
-- `src/hooks/` — wallet, toasts, transactions, and loading of page data.
-- `src/lib/` — service layer: RPC client (`xian.ts`), wallet wrapper
+- `web/src/routes/` — one file per page (Home, Market, Collections, …).
+- `web/src/hooks/` — wallet, toasts, transactions, and loading of page data.
+- `web/src/lib/` — service layer: RPC client (`xian.ts`), wallet wrapper
   (`wallet.ts`), full XSC-0005 surface (`nft.ts`), token discovery, collection
   registry, activity feed, media rendering, indexer helpers, formatting,
   hashing, URL normalization, and constants.
-- `src/styles/` — Tailwind + daisyUI theme ("snek") and utilities.
+- `web/src/styles/` — Tailwind + daisyUI theme ("snek") and utilities.
 
 ## How NFTs Are Rendered
 
@@ -192,9 +197,11 @@ PixelSnek talks to any XSC-0005 collection via:
 
 ## Configuration
 
+Run the `npm` commands below in `web/`.
+
 - The default RPC is `http://127.0.0.1:26657`. Override via `localStorage`:
   `localStorage.setItem("pixelsnek.rpc", "http://your-node:26657")`.
-- Known seed collections live in `src/lib/constants.ts` (`KNOWN_COLLECTIONS`). Add more
+- Known seed collections live in `web/src/lib/constants.ts` (`KNOWN_COLLECTIONS`). Add more
   there or in the app under Create → Add a collection.
 
 For a browser preview on another device, set `XIAN_NFT_PREVIEW_RPC_URL` to an
@@ -245,9 +252,7 @@ Use `--checker-chi` and `--collection-chi` to supply an explicit budget instead.
 ## Validation
 
 ```bash
-npm run typecheck
-npm test
-npm run build
+( cd web && npm run typecheck && npm test && npm run build )
 
 uv sync --locked --group dev --group deploy
 uv run --group deploy pytest -q

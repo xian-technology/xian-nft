@@ -67,7 +67,7 @@ jobs:
           cache: npm
           cache-dependency-path: |
             xian-js/package-lock.json
-            xian-nft/package-lock.json
+            xian-nft/web/package-lock.json
 
       - name: Install and build xian-js
         working-directory: xian-js
@@ -76,17 +76,17 @@ jobs:
           npm run build
 
       - name: Install xian-nft
-        working-directory: xian-nft
+        working-directory: xian-nft/web
         run: |
           npm ci
           npm audit --include=dev --audit-level=info
 
       - name: Typecheck xian-nft
-        working-directory: xian-nft
+        working-directory: xian-nft/web
         run: npm run typecheck
 
       - name: Test xian-nft
-        working-directory: xian-nft
+        working-directory: xian-nft/web
         run: npm test
 
       - name: Set up Python 3.14

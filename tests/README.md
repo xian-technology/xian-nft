@@ -9,7 +9,8 @@ uv run --locked --group deploy pytest -q
 ```
 
 Bootstrap tests use temporary bundles and mock transaction clients; they do not
-connect to a chain. Frontend tests remain under `src/` and run with `npm test`.
+connect to a chain. Frontend tests are under `web/src/` and run with `npm test`
+in `web/`.
 
 `test_native_checker.py` runs the shipped checker and reference collection through
 `xian_vm_v2`, including invalid interface and metadata cases. The regular

@@ -2,15 +2,14 @@
 
 ## Purpose
 
-This folder contains the product bootstrap and local development helpers for
-`xian-nft`.
+This folder contains the product bootstrap and contract verification for
+`xian-nft`. The helpers of the website are in [`../web/scripts`](../web/scripts).
 
 ## Contents
 
 - `bootstrap_nft.py` — post-genesis bootstrap: deploys the product contracts
   from the hash-pinned bundle onto an existing chain
   (`uv run --group deploy python scripts/bootstrap_nft.py`).
-- `mock-rpc.mjs` — mock RPC server for frontend development without a node.
 - `verify-localnet.py` — local `ContractingClient` integration verification of the
   website's contract payloads; it does not connect to a running node.
 
