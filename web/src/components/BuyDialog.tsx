@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Check } from "lucide-react";
 import { useTransaction } from "../hooks/useTransaction";
+import { useWallet } from "../hooks/useWallet";
 import { offerChange } from "../lib/market";
 import { approveAndBuy, getListingInfo, type BuyStep, type ListingInfo, type TokenMetadata } from "../lib/nft";
 import { Dialog, DialogActions } from "./Dialog";
@@ -25,6 +26,7 @@ export function BuyDialog({ token, listing, onClose, onChanged }: {
   // Kept from the moment the dialog opened: the listing ends when the purchase goes through.
   const [offer, setOffer] = useState(listing);
   const { price } = offer;
+  const { account } = useWallet();
   const { busy, run } = useTransaction<"buy">();
   const [step, setStep] = useState<BuyStep | "done" | null>(null);
   const name = token.name || token.tokenId;
@@ -33,9 +35,9 @@ export function BuyDialog({ token, listing, onClose, onChanged }: {
     const { contract, tokenId } = token;
     let current: ListingInfo | null = offer;
     const bought = await run("buy", async () => {
-      // The seller can change the price while this dialog is open.
+      // The seller can change the offer while this dialog is open.
       current = await getListingInfo(contract, tokenId);
-      const change = offerChange(offer, current);
+      const change = offerChange(offer, current, account);
       if (change) throw new Error(change);
       // The exact chain decimal string goes through, never a JS number.
       await approveAndBuy({ contract, tokenId, price }, setStep);

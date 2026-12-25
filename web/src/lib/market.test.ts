@@ -114,12 +114,14 @@ describe("offerChange", () => {
     ({ seller: ALICE, price: "20", reservedFor: "", ...extra });
 
   it("lets the purchase go on while the offer is what the buyer saw", () => {
-    expect(offerChange(offer(), offer({ price: "20.0" }))).toBeNull();
+    expect(offerChange(offer(), offer({ price: "20.0" }), BOB)).toBeNull();
+    expect(offerChange(offer(), offer({ reservedFor: BOB }), BOB)).toBeNull();
   });
   it.each([
     ["ended", null, "It is no longer for sale."],
-    ["got a new price", offer({ price: "30.5" }), "The price is now 30.5 XIAN. It was 20 XIAN."]
+    ["got a new price", offer({ price: "30.5" }), "The price is now 30.5 XIAN. It was 20 XIAN."],
+    ["was reserved for somebody else", offer({ reservedFor: "c".repeat(64) }), "It is reserved for another account now."]
   ])("explains an offer that %s", (_, current, message) => {
-    expect(offerChange(offer(), current)).toBe(message);
+    expect(offerChange(offer(), current, BOB)).toBe(message);
   });
 });

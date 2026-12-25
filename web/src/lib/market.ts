@@ -121,8 +121,9 @@ export async function loadShowcase(
 }
 
 /** What changed for the buyer since they saw the offer, or null when it still stands. */
-export function offerChange(seen: ListingInfo, current: ListingInfo | null): string | null {
+export function offerChange(seen: ListingInfo, current: ListingInfo | null, buyer: string | null): string | null {
   if (!current) return "It is no longer for sale.";
+  if (!isBuyableBy(current, buyer)) return "It is reserved for another account now.";
   const [before, now] = [seen, current].map(({ price }) => `${formatPrice(price)} XIAN`);
   return before === now ? null : `The price is now ${now}. It was ${before}.`;
 }
