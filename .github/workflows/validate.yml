@@ -36,14 +36,14 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/xian-cli
-          ref: d26c6553a2d9b242140f2c2dc1a0973a198b73e6
+          ref: 39ba010c2d35ab824613abd7daa44652416698d1
           path: xian-cli
 
       - name: Check out xian-abci
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/xian-abci
-          ref: 0e9e4337c9ec070dde5ad271998ab90aab9faa62
+          ref: 881fdf2b280acbf81bfc67360760b96bba7bde39
           path: xian-abci
 
       - name: Check out xian-meta
