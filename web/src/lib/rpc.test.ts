@@ -98,6 +98,13 @@ describe("live indexer wire format", () => {
     expect(await listTokenIdsTouchingAccount("con_nft", "charlie")).toEqual([]);
   });
 
+  it("names an account's tokens from the newest event to the oldest", async () => {
+    const received = (id: string, block: number | null) =>
+      ({ contract: "con_nft", event: "Transfer", block_height: block, data: { token_id: id, from: "", to: "alice" } });
+    serve([received("first", 1), received("unknown", null), received("third", 3), received("second", 2), received("third", 1)]);
+    expect(await listTokenIdsTouchingAccount("con_nft", "alice")).toEqual(["third", "second", "first", "unknown"]);
+  });
+
   it("finds the pieces an account minted for somebody else", async () => {
     serve([
       { id: 3, contract: "con_nft", event: "Transfer", block_height: 12, caller: "con_market",

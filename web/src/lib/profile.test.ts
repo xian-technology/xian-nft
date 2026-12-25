@@ -42,5 +42,6 @@ describe("loadProfile", () => {
   it("goes on with the next collection when one cannot be read", async () => {
     chain.touched.mockRejectedValueOnce(new Error("down")).mockResolvedValue(["owned"]);
     expect(await ids("con_x", "con_y")).toEqual(["con_y/owned", "con_y/made", "con_y/selling"]);
+    expect(chain.live).not.toHaveBeenCalled();
   });
 });
