@@ -98,6 +98,18 @@ describe("live indexer wire format", () => {
     expect(await listTokenIdsTouchingAccount("con_nft", "charlie")).toEqual([]);
   });
 
+  it("finds the pieces an account minted for somebody else", async () => {
+    serve([
+      { id: 3, contract: "con_nft", event: "Transfer", block_height: 12, caller: "con_market",
+        data: "{}", data_indexed: '{"token_id":"sold","from":"bob","to":"dora"}' },
+      { id: 2, contract: "con_nft", event: "Transfer", block_height: 11, caller: "alice",
+        data: "{}", data_indexed: '{"token_id":"gift","from":"","to":"bob"}' },
+      { id: 1, contract: "con_nft", event: "Transfer", block_height: 10, caller: "alice",
+        data: "{}", data_indexed: '{"token_id":"moved","from":"bob","to":"dora"}' }
+    ]);
+    expect(await listTokenIdsTouchingAccount("con_nft", "alice")).toEqual(["gift"]);
+  });
+
   it("joins indexed identifiers with exact decimal activity data and preserves metadata", async () => {
     const row = { id: 4, contract: "con_nft", event: "TokenListed", block_height: 13,
       tx_hash: "hash", created_at: "2026-09-11T01:50:05+00:00",

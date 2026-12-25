@@ -89,8 +89,8 @@ export async function loadTokensByIds(
 
 /**
  * Indexer-driven discovery of tokens involving an account, scoped to one
- * collection. Aggregates Transfer events with `to == account` (owned now
- * or in past) and falls back to an empty list if the indexer is offline.
+ * collection: those it ever received, sent or minted for somebody else.
+ * Falls back to an empty list if the indexer is offline.
  *
  * Far cheaper than scanning every token in the collection. Returns
  * unique token IDs sorted by most-recent transfer first.
@@ -112,7 +112,8 @@ export async function listTokenIdsTouchingAccount(
     for (const evt of sorted) {
       const data = evt.data;
       if (!data || typeof data.token_id !== "string") continue;
-      if (!isSameAddress(data.to, account) && !isSameAddress(data.from, account)) continue;
+      const minter = data.from === "" ? evt.caller : undefined;
+      if (![data.to, data.from, minter].some((address) => isSameAddress(address, account))) continue;
       const id = data.token_id;
       if (seen.has(id)) continue;
       seen.add(id);

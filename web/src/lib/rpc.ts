@@ -7,6 +7,8 @@ import { INDEXER_EVENT_MAX_ITEMS, INDEXER_EVENT_PAGE_SIZE } from "./constants";
 export interface IndexedEvent {
   contract?: string;
   event?: string;
+  /** The account or contract whose call emitted the event. */
+  caller?: string;
   data?: Record<string, unknown>;
   tx_hash?: string;
   block_height?: number;
@@ -25,6 +27,7 @@ function marketplaceEvent(item: XianIndexedEvent): IndexedEvent {
   return {
     contract: item.contract ?? undefined,
     event: item.event ?? undefined,
+    caller: item.caller ?? undefined,
     data: { ...item.dataIndexed, ...item.data },
     tx_hash: item.txHash ?? undefined,
     block_height: item.blockHeight == null ? undefined : Number(item.blockHeight),
