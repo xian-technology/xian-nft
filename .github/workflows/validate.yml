@@ -14,54 +14,54 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout xian-nft
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           path: xian-nft
 
       - name: Checkout xian-js
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-js
           ref: 112575861818bc8d1af925f21765945a16bba7af
           path: xian-js
 
       - name: Checkout xian-contracting
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-contracting
           ref: 5b327b811e5c262f4aee3068bc60b4369255fcb5
           path: xian-contracting
 
       - name: Check out xian-cli
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-cli
           ref: 39ba010c2d35ab824613abd7daa44652416698d1
           path: xian-cli
 
       - name: Check out xian-abci
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-abci
           ref: 881fdf2b280acbf81bfc67360760b96bba7bde39
           path: xian-abci
 
       - name: Check out xian-meta
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-meta
           ref: main
           path: xian-meta
 
       - name: Checkout xian-py
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-py
           ref: e386288da6a3accc0b8269a7b2cc0d49a0b78b1c
           path: xian-py
 
       - name: Set up Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: "24"
           cache: npm
@@ -90,7 +90,7 @@ jobs:
         run: npm test
 
       - name: Set up Python 3.14
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.14"
 
@@ -101,7 +101,7 @@ jobs:
         run: python xian-meta/scripts/report_workspace_shas.py --workspace-root .
 
       - name: Set up Rust for the native VM
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@fb72c7dba8678c49f2203198a77b99871dcab9f6 # 1.100.0
 
       - name: Audit locked Python dependencies
         working-directory: xian-nft
