@@ -1,3 +1,4 @@
+import { typeCommasAsPoints } from "@xian-tech/client";
 import { enableWalletConnect } from "@xian-tech/web-kit";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -14,6 +15,8 @@ enableWalletConnect({
   network: getClient,
   walletUrl: LINKS.walletDocs
 });
+
+typeCommasAsPoints(document);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

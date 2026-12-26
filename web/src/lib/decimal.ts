@@ -12,7 +12,7 @@
  * after alignment are implemented.
  */
 
-import { fixedValueText } from "@xian-tech/client";
+import { fixedValueText, NO_COMMAS } from "@xian-tech/client";
 
 const DEC_RE = /^([-+]?)(?:(\d+)(?:\.(\d*))?|\.(\d+))$/;
 const SCI_RE = /^([-+]?)(?:(\d+)(?:\.(\d*))?|\.(\d+))[eE]([+-]?\d+)$/;
@@ -91,7 +91,7 @@ export function isPositiveDecimal(value: unknown): boolean {
 /** Why `text` is not a price, or null when it is one. */
 export function priceProblem(text: string): string | null {
   // Not read as 1.5: "1,000" would turn a thousand into one.
-  if (text.includes(",")) return "Use a point for decimals, like 1.5, and no commas.";
+  if (text.includes(",")) return NO_COMMAS;
   return isPositiveDecimal(text) ? null : "Enter a number above 0.";
 }
 
