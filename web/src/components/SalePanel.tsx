@@ -87,12 +87,12 @@ function Listed({ role, token, listing, onBuy, onChanged }: {
 }
 
 function Selling({ token, listing, onChanged }: { token: TokenMetadata; listing: ListingInfo; onChanged: () => void }) {
-  const { busy, run } = useTransaction<"cancel">();
+  const { busy, send } = useTransaction<"cancel">();
   const [changing, setChanging] = useState(false);
 
   async function cancel() {
     const messages = { done: "Listing cancelled", failed: "Could not cancel the listing" };
-    if (await run("cancel", () => cancelListing(token.contract, token.tokenId), messages)) onChanged();
+    if (await send("cancel", (signer) => cancelListing(signer, token.contract, token.tokenId), messages)) onChanged();
   }
 
   return (

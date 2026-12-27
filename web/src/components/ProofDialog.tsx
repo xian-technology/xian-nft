@@ -12,14 +12,14 @@ export function ProofDialog({ token, onClose, onSaved }: {
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { busy, run } = useTransaction<"prove">();
+  const { busy, send } = useTransaction<"prove">();
   const [proof, setProof] = useState(token.proof);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    const saved = await run(
+    const saved = await send(
       "prove",
-      () => proveOwnership(token.contract, token.tokenId, proof.trim()),
+      (signer) => proveOwnership(signer, token.contract, token.tokenId, proof.trim()),
       { done: "Proof saved", failed: "Could not save the proof" }
     );
     if (!saved) return;

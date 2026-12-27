@@ -10,6 +10,7 @@ import {
   isApprovedForAll,
   revokeApproval,
   setApprovalForAll,
+  type Signer,
   type TokenMetadata
 } from "../lib/nft";
 import { AddressField } from "./AddressField";
@@ -36,15 +37,15 @@ export function ApprovalsDialog({ token, onClose }: { token: TokenMetadata; onCl
 
 type AccessProps = { token: TokenMetadata } & ReturnType<typeof useTransaction<"token" | "collection">>;
 
-function TokenAccess({ token, busy, run }: AccessProps) {
+function TokenAccess({ token, busy, send }: AccessProps) {
   const { contract, tokenId } = token;
   const [address, setAddress] = useState("");
   const account = parseAddress(address);
   const loadApproved = useCallback(() => getApproved(contract, tokenId).catch(() => ""), [contract, tokenId]);
   const { data: approved, reload } = useLoaded(loadApproved);
 
-  async function change(action: () => Promise<unknown>, done: string) {
-    if (await run("token", action, { done, failed: "Could not change access" })) {
+  async function change(action: (signer: Signer) => Promise<unknown>, done: string) {
+    if (await send("token", action, { done, failed: "Could not change access" })) {
       setAddress("");
       reload();
     }
@@ -55,7 +56,7 @@ function TokenAccess({ token, busy, run }: AccessProps) {
       className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault();
-        if (account) void change(() => approve(contract, tokenId, account), "Access given");
+        if (account) void change((signer) => approve(signer, contract, tokenId, account), "Access given");
       }}
     >
       <AddressField
@@ -75,7 +76,7 @@ function TokenAccess({ token, busy, run }: AccessProps) {
               type="button"
               className="btn btn-sm"
               disabled={busy !== null}
-              onClick={() => void change(() => revokeApproval(contract, tokenId), "Access removed")}
+              onClick={() => void change((signer) => revokeApproval(signer, contract, tokenId), "Access removed")}
             >
               Remove
             </button>
@@ -86,7 +87,7 @@ function TokenAccess({ token, busy, run }: AccessProps) {
   );
 }
 
-function CollectionAccess({ token, busy, run }: AccessProps) {
+function CollectionAccess({ token, busy, send }: AccessProps) {
   const { push } = useToasts();
   const [address, setAddress] = useState("");
   /** Access of the entered address, or null until it was checked. */
@@ -105,9 +106,9 @@ function CollectionAccess({ token, busy, run }: AccessProps) {
 
   async function change(value: boolean) {
     if (!account) return;
-    const changed = await run(
+    const changed = await send(
       "collection",
-      () => setApprovalForAll(token.contract, account, value),
+      (signer) => setApprovalForAll(signer, token.contract, account, value),
       { done: value ? "Access given" : "Access removed", failed: "Could not change access" }
     );
     if (changed) setAllowed(value);

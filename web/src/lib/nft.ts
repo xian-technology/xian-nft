@@ -87,8 +87,17 @@ function asBool(value: unknown): boolean {
   return false;
 }
 
-async function sendNftCall(intent: CallIntent): Promise<SendCallResult> {
-  const result = await sendCall(intent);
+/** Who signs and on which network. The wallet refuses when it has another account or network by then. */
+export type Signer = Required<Pick<CallIntent, "expectedSender" | "chainId">>;
+
+/** The signer for an action of this account on the network that the site shows. */
+export async function signerFor(account: string | null): Promise<Signer> {
+  if (!account) throw new Error("Connect your wallet first.");
+  return { expectedSender: account, chainId: await getClient().getChainId() };
+}
+
+async function sendNftCall(signer: Signer, intent: CallIntent): Promise<SendCallResult> {
+  const result = await sendCall({ ...signer, ...intent });
   assertSendCallSucceeded(result);
   return result;
 }
@@ -342,8 +351,8 @@ interface MintFileArgs extends MintArgs {
 }
 
 /** `content` is the first of `chunkCount` parts. */
-export async function mint(args: MintFileArgs & { contentHash?: string; chunkCount?: number }) {
-  return sendNftCall({
+export async function mint(signer: Signer, args: MintFileArgs & { contentHash?: string; chunkCount?: number }) {
+  return sendNftCall(signer, {
     contract: args.contract,
     function: "mint",
     kwargs: {
@@ -358,8 +367,8 @@ export async function mint(args: MintFileArgs & { contentHash?: string; chunkCou
   });
 }
 
-export async function mintPixelGrid(args: MintArgs & PixelGridSpec) {
-  return sendNftCall({
+export async function mintPixelGrid(signer: Signer, args: MintArgs & PixelGridSpec) {
+  return sendNftCall(signer, {
     contract: args.contract,
     function: "mint_pixel_grid",
     kwargs: {
@@ -374,13 +383,13 @@ export async function mintPixelGrid(args: MintArgs & PixelGridSpec) {
   });
 }
 
-export async function setContentChunk(args: {
+export async function setContentChunk(signer: Signer, args: {
   contract: string;
   tokenId: string;
   chunkIndex: number;
   content: string;
 }) {
-  return sendNftCall({
+  return sendNftCall(signer, {
     contract: args.contract,
     function: "set_content_chunk",
     kwargs: {
@@ -403,6 +412,7 @@ export interface ChunkedMintProgress {
  * per part. When some parts are on the chain already, it sends only the others.
  */
 export async function mintWithContent(
+  signer: Signer,
   args: MintFileArgs & { content: string },
   onProgress?: (progress: ChunkedMintProgress | null) => void
 ): Promise<void> {
@@ -427,33 +437,33 @@ export async function mintWithContent(
   const report = (nextIndex: number) =>
     chunkCount > 1 && onProgress?.({ contract, tokenId, chunkCount, nextIndex });
   report(0);
-  if (!existing) await mint({ ...args, content: parts[0], contentHash, chunkCount });
+  if (!existing) await mint(signer, { ...args, content: parts[0], contentHash, chunkCount });
   for (const [chunkIndex, part] of [...parts.entries()].slice(1)) {
     if (existing && (await client.getState(contract, "content_chunks", [tokenId, String(chunkIndex)])) === part) continue;
     report(chunkIndex);
-    await setContentChunk({ contract, tokenId, chunkIndex, content: part });
+    await setContentChunk(signer, { contract, tokenId, chunkIndex, content: part });
   }
   if (chunkCount > 1) onProgress?.(null);
 }
 
-export async function transfer(contract: string, tokenId: string, to: string) {
-  return sendNftCall({
+export async function transfer(signer: Signer, contract: string, tokenId: string, to: string) {
+  return sendNftCall(signer, {
     contract,
     function: "transfer",
     kwargs: { token_id: tokenId, to }
   });
 }
 
-export async function approve(contract: string, tokenId: string, to: string) {
-  return sendNftCall({
+export async function approve(signer: Signer, contract: string, tokenId: string, to: string) {
+  return sendNftCall(signer, {
     contract,
     function: "approve",
     kwargs: { token_id: tokenId, to }
   });
 }
 
-export async function revokeApproval(contract: string, tokenId: string) {
-  return sendNftCall({
+export async function revokeApproval(signer: Signer, contract: string, tokenId: string) {
+  return sendNftCall(signer, {
     contract,
     function: "revoke",
     kwargs: { token_id: tokenId }
@@ -461,25 +471,26 @@ export async function revokeApproval(contract: string, tokenId: string) {
 }
 
 export async function setApprovalForAll(
+  signer: Signer,
   contract: string,
   operator: string,
   approved: boolean
 ) {
-  return sendNftCall({
+  return sendNftCall(signer, {
     contract,
     function: "set_approval_for_all",
     kwargs: { operator, approved }
   });
 }
 
-export async function listForSale(args: {
+export async function listForSale(signer: Signer, args: {
   contract: string;
   tokenId: string;
   /** Decimal string. Will be sent through as-is so chain precision is preserved. */
   price: string;
   reservedFor?: string;
 }) {
-  return sendNftCall({
+  return sendNftCall(signer, {
     contract: args.contract,
     function: "list_for_sale",
     kwargs: {
@@ -490,8 +501,8 @@ export async function listForSale(args: {
   });
 }
 
-export async function cancelListing(contract: string, tokenId: string) {
-  return sendNftCall({
+export async function cancelListing(signer: Signer, contract: string, tokenId: string) {
+  return sendNftCall(signer, {
     contract,
     function: "cancel_listing",
     kwargs: { token_id: tokenId }
@@ -504,8 +515,8 @@ export async function cancelListing(contract: string, tokenId: string) {
  * Amounts are decimal strings, never numbers: rounding a price down would
  * leave too little for the purchase.
  */
-async function approvePayment(collection: string, amount: string) {
-  return sendNftCall({
+async function approvePayment(signer: Signer, collection: string, amount: string) {
+  return sendNftCall(signer, {
     contract: NATIVE_CURRENCY,
     function: "approve",
     kwargs: { amount: fixed(amount), to: collection }
@@ -513,32 +524,32 @@ async function approvePayment(collection: string, amount: string) {
 }
 
 /** Fails when the offer no longer has exactly this price. */
-async function buy(contract: string, tokenId: string, price: string) {
-  return sendNftCall({
+async function buy(signer: Signer, contract: string, tokenId: string, price: string) {
+  return sendNftCall(signer, {
     contract,
     function: "buy",
     kwargs: { token_id: tokenId, price: fixed(price) }
   });
 }
 
-export async function burn(contract: string, tokenId: string) {
-  return sendNftCall({
+export async function burn(signer: Signer, contract: string, tokenId: string) {
+  return sendNftCall(signer, {
     contract,
     function: "burn",
     kwargs: { token_id: tokenId }
   });
 }
 
-export async function likeToken(contract: string, tokenId: string) {
-  return sendNftCall({
+export async function likeToken(signer: Signer, contract: string, tokenId: string) {
+  return sendNftCall(signer, {
     contract,
     function: "like",
     kwargs: { token_id: tokenId }
   });
 }
 
-export async function proveOwnership(contract: string, tokenId: string, proof: string) {
-  return sendNftCall({
+export async function proveOwnership(signer: Signer, contract: string, tokenId: string, proof: string) {
+  return sendNftCall(signer, {
     contract,
     function: "prove_ownership",
     kwargs: { token_id: tokenId, proof }
@@ -551,33 +562,34 @@ export type BuyStep = "approve" | "buy";
  * Approve the payment, then buy: two wallet requests. Price is a decimal
  * string. `onStep` runs before each request.
  */
-export async function approveAndBuy(args: {
+export async function approveAndBuy(signer: Signer, args: {
   contract: string;
   tokenId: string;
   price: string;
 }, onStep?: (step: BuyStep) => void) {
   onStep?.("approve");
-  await approvePayment(args.contract, args.price);
+  await approvePayment(signer, args.contract, args.price);
   onStep?.("buy");
-  return buy(args.contract, args.tokenId, args.price);
+  return buy(signer, args.contract, args.tokenId, args.price);
 }
 
 /* ────────────────────── Collection admin (operator only) ─────────────── */
 
 export async function changeMetadata(
+  signer: Signer,
   contract: string,
   key: string,
   value: string | boolean
 ) {
-  return sendNftCall({
+  return sendNftCall(signer, {
     contract,
     function: "change_metadata",
     kwargs: { key, value }
   });
 }
 
-export async function changeOperator(contract: string, newOperator: string) {
-  return sendNftCall({
+export async function changeOperator(signer: Signer, contract: string, newOperator: string) {
+  return sendNftCall(signer, {
     contract,
     function: "change_operator",
     kwargs: { new_operator: newOperator }

@@ -15,7 +15,7 @@ export function ListingDialog({ token, listing, onClose, onListed }: {
   onClose: () => void;
   onListed: () => void;
 }) {
-  const { busy, run } = useTransaction<"list">();
+  const { busy, send } = useTransaction<"list">();
   const [price, setPrice] = useState(listing?.price ?? "");
   const [reservedFor, setReservedFor] = useState(listing?.reservedFor ?? "");
   const name = token.name || token.tokenId;
@@ -25,9 +25,9 @@ export function ListingDialog({ token, listing, onClose, onListed }: {
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     const exactPrice = toDecimalString(price);
-    const listed = await run(
+    const listed = await send(
       "list",
-      () => listForSale({
+      (signer) => listForSale(signer, {
         contract: token.contract,
         tokenId: token.tokenId,
         price: exactPrice,

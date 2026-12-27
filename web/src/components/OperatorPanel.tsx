@@ -24,25 +24,25 @@ export function OperatorPanel({ metadata, onClose, onChanged }: {
   onClose: () => void;
   onChanged: () => void;
 }) {
-  const { busy, run } = useTransaction<FieldKey | "minting" | "operator">();
+  const { busy, send } = useTransaction<FieldKey | "minting" | "operator">();
   const [edits, setEdits] = useState<Partial<Record<FieldKey, string>>>({});
   const [newOperator, setNewOperator] = useState("");
   const [confirming, setConfirming] = useState(false);
   const target = parseAddress(newOperator);
 
   async function save(key: FieldKey, label: string) {
-    const saved = await run(
+    const saved = await send(
       key,
-      () => changeMetadata(metadata.contract, key, edits[key]!),
+      (signer) => changeMetadata(signer, metadata.contract, key, edits[key]!),
       { done: `${label} saved`, failed: `Could not save the ${label.toLowerCase()}` }
     );
     if (saved) onChanged();
   }
 
   async function setOpenMinting(open: boolean) {
-    const saved = await run(
+    const saved = await send(
       "minting",
-      () => changeMetadata(metadata.contract, "open_minting", open),
+      (signer) => changeMetadata(signer, metadata.contract, "open_minting", open),
       { done: open ? "Every artist can mint now" : "Only you can mint now", failed: "Could not change who can mint" }
     );
     if (saved) onChanged();
@@ -50,9 +50,9 @@ export function OperatorPanel({ metadata, onClose, onChanged }: {
 
   async function handOver() {
     if (!target) return;
-    const changed = await run(
+    const changed = await send(
       "operator",
-      () => changeOperator(metadata.contract, target),
+      (signer) => changeOperator(signer, metadata.contract, target),
       { done: "Collection handed over", failed: "Could not hand over the collection" }
     );
     if (!changed) return;

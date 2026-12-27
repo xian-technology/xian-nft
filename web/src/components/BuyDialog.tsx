@@ -27,20 +27,20 @@ export function BuyDialog({ token, listing, onClose, onChanged }: {
   const [offer, setOffer] = useState(listing);
   const { price } = offer;
   const { account } = useWallet();
-  const { busy, run } = useTransaction<"buy">();
+  const { busy, send } = useTransaction<"buy">();
   const [step, setStep] = useState<BuyStep | "done" | null>(null);
   const name = token.name || token.tokenId;
 
   async function buy() {
     const { contract, tokenId } = token;
     let current: ListingInfo | null = offer;
-    const bought = await run("buy", async () => {
+    const bought = await send("buy", async (signer) => {
       // The seller can change the offer while this dialog is open.
       current = await getListingInfo(contract, tokenId);
       const change = offerChange(offer, current, account);
       if (change) throw new Error(change);
       // The exact chain decimal string goes through, never a JS number.
-      await approveAndBuy({ contract, tokenId, price }, setStep);
+      await approveAndBuy(signer, { contract, tokenId, price }, setStep);
     }, { done: "Purchase complete", detail: name, failed: "Purchase failed" });
     setStep(bought ? "done" : null);
     onChanged();

@@ -11,7 +11,7 @@ export function TransferDialog({ token, onClose, onTransferred }: {
   onClose: () => void;
   onTransferred: () => void;
 }) {
-  const { busy, run } = useTransaction<"transfer">();
+  const { busy, send } = useTransaction<"transfer">();
   const [to, setTo] = useState("");
   const recipient = parseAddress(to);
   const name = token.name || token.tokenId;
@@ -19,9 +19,9 @@ export function TransferDialog({ token, onClose, onTransferred }: {
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!recipient) return;
-    const sent = await run(
+    const sent = await send(
       "transfer",
-      () => transfer(token.contract, token.tokenId, recipient),
+      (signer) => transfer(signer, token.contract, token.tokenId, recipient),
       { done: "Transferred", detail: `${name} now belongs to ${recipient}`, failed: "Transfer failed" }
     );
     if (!sent) return;

@@ -22,13 +22,13 @@ export function DrawForm() {
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    void mint(async (details, report) => {
+    void mint(async (signer, details, report) => {
       if (await isTokenMinted(contract, tokenId)) {
         throw new Error(`Token ID "${tokenId}" already exists in this collection.`);
       }
       report("Check your wallet");
       const { width, height, colors, frames } = drawing;
-      await mintPixelGrid({
+      await mintPixelGrid(signer, {
         ...details,
         palette: paletteFromColors(colors),
         width,

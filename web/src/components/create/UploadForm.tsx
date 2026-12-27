@@ -41,9 +41,9 @@ export function UploadForm() {
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    void mint((details, report) => {
+    void mint((signer, details, report) => {
       report("Check your wallet");
-      return mintWithContent({ ...details, ...media }, (progress) => {
+      return mintWithContent(signer, { ...details, ...media }, (progress) => {
         saveProgress(progress);
         if (progress) report(`Storing part ${progress.nextIndex + 1} of ${progress.chunkCount}`);
       });

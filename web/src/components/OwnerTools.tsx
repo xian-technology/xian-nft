@@ -21,13 +21,13 @@ const TOOLS: { key: Tool; icon: ComponentType<{ size?: number }>; label: string;
 /** The less common things an owner can do, each with a plain explanation. */
 export function OwnerTools({ token, onChanged }: { token: TokenMetadata; onChanged: () => void }) {
   const [tool, setTool] = useState<Tool | null>(null);
-  const { busy, run } = useTransaction<"burn">();
+  const { busy, send } = useTransaction<"burn">();
   const navigate = useNavigate();
   const close = () => setTool(null);
 
   async function burnToken() {
     const messages = { done: "Burned", detail: token.name, failed: "Could not burn this piece" };
-    if (await run("burn", () => burn(token.contract, token.tokenId), messages)) {
+    if (await send("burn", (signer) => burn(signer, token.contract, token.tokenId), messages)) {
       // The page of a burned piece has nothing left to show.
       navigate(collectionPath(token.contract), { replace: true });
     }

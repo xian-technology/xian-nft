@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ListingInfo, TokenMetadata } from "../lib/nft";
 import { ListingDialog } from "./ListingDialog";
 
+vi.mock("../hooks/useWallet", () => ({ useWallet: () => ({ account: null }) }));
 vi.mock("../hooks/useToasts", () => ({ useToasts: () => ({ push: vi.fn() }) }));
 
 const TOKEN = { contract: "con_art", tokenId: "one", name: "One", royaltyBps: 250 } as TokenMetadata;

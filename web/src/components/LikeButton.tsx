@@ -10,7 +10,7 @@ export function LikeButton({ token, liked, onLiked }: {
   onLiked: () => void;
 }) {
   const wallet = useWallet();
-  const { busy, run } = useTransaction<"like">();
+  const { busy, send } = useTransaction<"like">();
 
   const likes = token.likes === 1 ? "1 like" : `${token.likes} likes`;
 
@@ -20,7 +20,7 @@ export function LikeButton({ token, liked, onLiked }: {
       return;
     }
     const messages = { done: "Liked", detail: token.name, failed: "Could not like this piece" };
-    if (await run("like", () => likeToken(token.contract, token.tokenId), messages)) onLiked();
+    if (await send("like", (signer) => likeToken(signer, token.contract, token.tokenId), messages)) onLiked();
   }
 
   return (

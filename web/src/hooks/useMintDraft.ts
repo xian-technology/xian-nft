@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { isSameAddress, shortAddress } from "../lib/format";
 import { EMPTY_DRAFT, resolveDraft, type MintDetails, type MintDraft } from "../lib/mintDraft";
-import { getContractMetadata, type ContractMetadata } from "../lib/nft";
+import { getContractMetadata, type ContractMetadata, type Signer } from "../lib/nft";
 import { tokenPath } from "../lib/routes";
 import { tokenIdProblem } from "../lib/tokenId";
 import { useCollections } from "./useCollections";
@@ -41,7 +41,7 @@ export function useMintDraft() {
   const [params] = useSearchParams();
   const { collections, loading } = useCollections();
   const [draft, setDraft] = useState<MintDraft>({ ...EMPTY_DRAFT, contract: params.get("collection") });
-  const { busy, run } = useTransaction<"mint">();
+  const { busy, send } = useTransaction<"mint">();
   const [stage, setStage] = useState("");
 
   const { account } = wallet;
@@ -52,20 +52,20 @@ export function useMintDraft() {
   const chosen = collections.find(({ contract }) => contract === details.contract);
 
   /**
-   * Checks the details, runs `send`, and opens the new token. Without a
+   * Checks the details, runs `submit`, and opens the new token. Without a
    * wallet it connects first, so the creator can review before minting.
    */
-  async function mint(send: (details: MintDetails, report: (stage: string) => void) => Promise<void>) {
+  async function mint(submit: (signer: Signer, details: MintDetails, report: (stage: string) => void) => Promise<void>) {
     if (!account) {
       await wallet.connect();
       return;
     }
-    const minted = await run("mint", async () => {
+    const minted = await send("mint", async (signer) => {
       const problem = tokenIdProblem(details.tokenId);
       if (problem) throw new Error(problem);
       setStage("Checking the collection");
       await assertCanMint(details.contract, account);
-      await send(details, setStage);
+      await submit(signer, details, setStage);
     }, { done: "Minted", detail: details.name, failed: "Could not mint" });
     if (minted) navigate(tokenPath(details.contract, details.tokenId), { state: { minted: true } });
   }

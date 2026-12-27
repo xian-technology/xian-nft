@@ -34,8 +34,13 @@ import {
   mint,
   mintPixelGrid,
   mintWithContent,
-  setApprovalForAll
+  setApprovalForAll,
+  signerFor,
+  type Signer
 } from "./nft";
+
+/** Every request names its account and network, so a wallet that moved on refuses it. */
+const SIGNER: Signer = { expectedSender: "alice", chainId: "xian-test" };
 
 const mediaMint = {
   contract: "con_art",
@@ -54,7 +59,7 @@ describe("NFT transaction helpers", () => {
   });
 
   it("builds mint calls with contract field names", async () => {
-    await mint({
+    await mint(SIGNER, {
       contract: "con_art",
       tokenId: "1",
       to: "alice",
@@ -62,6 +67,7 @@ describe("NFT transaction helpers", () => {
     });
 
     expect(sendCall).toHaveBeenCalledWith({
+      ...SIGNER,
       contract: "con_art",
       function: "mint",
       kwargs: {
@@ -82,6 +88,12 @@ describe("NFT transaction helpers", () => {
     });
   });
 
+  it("signs for the connected account on the network that the site shows", async () => {
+    getClient.mockReturnValue({ getChainId: vi.fn(async () => "xian-test") });
+    expect(await signerFor("alice")).toEqual(SIGNER);
+    await expect(signerFor(null)).rejects.toThrow("Connect your wallet");
+  });
+
   /** A node that holds an unfinished upload of `content` with these parts. */
   function unfinishedUpload(record: Record<string, unknown>, parts: string[]) {
     getClient.mockReturnValue({
@@ -95,7 +107,7 @@ describe("NFT transaction helpers", () => {
     getClient.mockReturnValue({ getState: vi.fn(async () => null) });
     const progress = vi.fn();
     const content = "a".repeat(MAX_PART_BYTES);
-    await mintWithContent({ ...mediaMint, content, attributes: { Mood: "Calm" } }, progress);
+    await mintWithContent(SIGNER, { ...mediaMint, content, attributes: { Mood: "Calm" } }, progress);
     expect(sendCall).toHaveBeenCalledTimes(1);
     expect(sendCall).toHaveBeenCalledWith(expect.objectContaining({
       function: "mint",
@@ -108,7 +120,7 @@ describe("NFT transaction helpers", () => {
 
   it("mints a link without a file and without a hash", async () => {
     getClient.mockReturnValue({ getState: vi.fn(async () => null) });
-    await mintWithContent({ ...mediaMint, content: "", uri: "ipfs://art" });
+    await mintWithContent(SIGNER, { ...mediaMint, content: "", uri: "ipfs://art" });
     expect(sendCall).toHaveBeenCalledWith(expect.objectContaining({
       kwargs: expect.objectContaining({ content: "", content_hash: "", uri: "ipfs://art", chunk_count: 1 })
     }));
@@ -119,15 +131,15 @@ describe("NFT transaction helpers", () => {
     const parts = ["a", "b"].map((letter) => letter.repeat(MAX_PART_BYTES));
     const content = `${parts.join("")}rest`;
     const progress = vi.fn();
-    await mintWithContent({ ...mediaMint, content }, progress);
+    await mintWithContent(SIGNER, { ...mediaMint, content }, progress);
 
     expect(sendCall.mock.calls).toEqual([
       [expect.objectContaining({
         function: "mint",
         kwargs: expect.objectContaining({ content: parts[0], content_hash: await sha256Hex(content), chunk_count: 3 })
       })],
-      [{ contract: "con_art", function: "set_content_chunk", kwargs: { token_id: "2", chunk_index: 1, content: parts[1] } }],
-      [{ contract: "con_art", function: "set_content_chunk", kwargs: { token_id: "2", chunk_index: 2, content: "rest" } }]
+      [{ ...SIGNER, contract: "con_art", function: "set_content_chunk", kwargs: { token_id: "2", chunk_index: 1, content: parts[1] } }],
+      [{ ...SIGNER, contract: "con_art", function: "set_content_chunk", kwargs: { token_id: "2", chunk_index: 2, content: "rest" } }]
     ]);
     const at = (nextIndex: number) => [{ contract: "con_art", tokenId: "2", chunkCount: 3, nextIndex }];
     expect(progress.mock.calls).toEqual([at(0), at(1), at(2), [null]]);
@@ -137,9 +149,9 @@ describe("NFT transaction helpers", () => {
     const parts = ["a", "b"].map((letter) => letter.repeat(MAX_PART_BYTES));
     const content = `${parts.join("")}rest`;
     unfinishedUpload({ content_hash: await sha256Hex(content) }, parts);
-    await mintWithContent({ ...mediaMint, content });
+    await mintWithContent(SIGNER, { ...mediaMint, content });
     expect(sendCall.mock.calls).toEqual([
-      [{ contract: "con_art", function: "set_content_chunk", kwargs: { token_id: "2", chunk_index: 2, content: "rest" } }]
+      [{ ...SIGNER, contract: "con_art", function: "set_content_chunk", kwargs: { token_id: "2", chunk_index: 2, content: "rest" } }]
     ]);
   });
 
@@ -150,34 +162,35 @@ describe("NFT transaction helpers", () => {
   ])("keeps an existing mint unchanged when %s", async (_label, record, message) => {
     const content = "a".repeat(2 * MAX_PART_BYTES + 1);
     unfinishedUpload({ content_hash: await sha256Hex(content), ...record }, []);
-    await expect(mintWithContent({ ...mediaMint, content })).rejects.toThrow(message);
+    await expect(mintWithContent(SIGNER, { ...mediaMint, content })).rejects.toThrow(message);
     expect(sendCall).not.toHaveBeenCalled();
   });
 
   it("refuses a file that needs more parts than the contract takes", async () => {
     getClient.mockReturnValue({ getState: vi.fn(async () => null) });
-    await expect(mintWithContent({ ...mediaMint, content: "a".repeat(10 * MAX_PART_BYTES + 1) }))
+    await expect(mintWithContent(SIGNER, { ...mediaMint, content: "a".repeat(10 * MAX_PART_BYTES + 1) }))
       .rejects.toThrow("too large");
     expect(sendCall).not.toHaveBeenCalled();
-    await mintWithContent({ ...mediaMint, content: "a".repeat(10 * MAX_PART_BYTES) });
+    await mintWithContent(SIGNER, { ...mediaMint, content: "a".repeat(10 * MAX_PART_BYTES) });
     expect(sendCall).toHaveBeenCalledTimes(10);
   });
 
   it("does not start a mint when the node cannot check the token ID", async () => {
     getClient.mockReturnValue({ getState: vi.fn().mockRejectedValue(new Error("offline")) });
 
-    await expect(mintWithContent({ ...mediaMint, content: "" })).rejects.toThrow("offline");
+    await expect(mintWithContent(SIGNER, { ...mediaMint, content: "" })).rejects.toThrow("offline");
     expect(sendCall).not.toHaveBeenCalled();
   });
 
   it("sends listing prices as exact wire decimals", async () => {
-    await listForSale({
+    await listForSale(SIGNER, {
       contract: "con_art",
       tokenId: "1",
       price: "12.500000000000000001"
     });
 
     expect(sendCall).toHaveBeenCalledWith({
+      ...SIGNER,
       contract: "con_art",
       function: "list_for_sale",
       kwargs: {
@@ -196,7 +209,7 @@ describe("NFT transaction helpers", () => {
         return { submitted: true, admission: "accepted", finalized: true, receipt: { success: true } };
       });
     }
-    await approveAndBuy(
+    await approveAndBuy(SIGNER, 
       { contract: "con_art", tokenId: "7", price: "1" },
       (step) => log.push(`step:${step}`)
     );
@@ -204,18 +217,20 @@ describe("NFT transaction helpers", () => {
   });
 
   it("approveAndBuy passes the exact decimal string to the currency approve", async () => {
-    await approveAndBuy({
+    await approveAndBuy(SIGNER, {
       contract: "con_art",
       tokenId: "1",
       price: "20.000000000000000001"
     });
 
     expect(sendCall).toHaveBeenNthCalledWith(1, {
+      ...SIGNER,
       contract: "currency",
       function: "approve",
       kwargs: { amount: { __fixed__: "20.000000000000000001" }, to: "con_art" }
     });
     expect(sendCall).toHaveBeenNthCalledWith(2, {
+      ...SIGNER,
       contract: "con_art",
       function: "buy",
       kwargs: { token_id: "1", price: { __fixed__: "20.000000000000000001" } }
@@ -223,7 +238,7 @@ describe("NFT transaction helpers", () => {
   });
 
   it("builds mint_pixel_grid calls", async () => {
-    await mintPixelGrid({
+    await mintPixelGrid(SIGNER, {
       contract: "con_art",
       tokenId: "grid-1",
       to: "alice",
@@ -239,6 +254,7 @@ describe("NFT transaction helpers", () => {
     });
 
     expect(sendCall).toHaveBeenCalledWith({
+      ...SIGNER,
       contract: "con_art",
       function: "mint_pixel_grid",
       kwargs: {
@@ -260,22 +276,25 @@ describe("NFT transaction helpers", () => {
   });
 
   it("builds collection admin calls", async () => {
-    await changeMetadata("con_art", "collection_name", "Pixel Frames");
+    await changeMetadata(SIGNER, "con_art", "collection_name", "Pixel Frames");
     expect(sendCall).toHaveBeenLastCalledWith({
+      ...SIGNER,
       contract: "con_art",
       function: "change_metadata",
       kwargs: { key: "collection_name", value: "Pixel Frames" }
     });
 
-    await changeMetadata("con_art", "open_minting", true);
+    await changeMetadata(SIGNER, "con_art", "open_minting", true);
     expect(sendCall).toHaveBeenLastCalledWith({
+      ...SIGNER,
       contract: "con_art",
       function: "change_metadata",
       kwargs: { key: "open_minting", value: true }
     });
 
-    await changeOperator("con_art", "bob");
+    await changeOperator(SIGNER, "con_art", "bob");
     expect(sendCall).toHaveBeenLastCalledWith({
+      ...SIGNER,
       contract: "con_art",
       function: "change_operator",
       kwargs: { new_operator: "bob" }
@@ -283,8 +302,9 @@ describe("NFT transaction helpers", () => {
   });
 
   it("builds set_approval_for_all calls", async () => {
-    await setApprovalForAll("con_art", "bob", true);
+    await setApprovalForAll(SIGNER, "con_art", "bob", true);
     expect(sendCall).toHaveBeenLastCalledWith({
+      ...SIGNER,
       contract: "con_art",
       function: "set_approval_for_all",
       kwargs: { operator: "bob", approved: true }
@@ -413,7 +433,7 @@ describe("failed NFT transactions", () => {
   it("stops a dependent purchase when the allowance has no receipt", async () => {
     sendCall.mockClear();
     sendCall.mockResolvedValueOnce({ submitted: true, admission: "unknown", finalized: true });
-    await expect(approveAndBuy({
+    await expect(approveAndBuy(SIGNER, {
       contract: "con_art", tokenId: "1", price: "5",
     })).rejects.toThrow(UnconfirmedError);
     expect(sendCall).toHaveBeenCalledTimes(1);
@@ -430,6 +450,6 @@ describe("failed NFT transactions", () => {
       finalized: true,
       receipt: { success: false, message: receiptMessage }
     });
-    await expect(changeOperator("con_art", "bob")).rejects.toThrow(shown);
+    await expect(changeOperator(SIGNER, "con_art", "bob")).rejects.toThrow(shown);
   });
 });
