@@ -297,6 +297,15 @@ wheels = [
 ]
 
 [[package]]
+name = "mnemonic"
+version = "0.21"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/ff/77/e6232ed59fbd7b90208bb8d4f89ed5aabcf30a524bc2fb8f0dafbe8e7df9/mnemonic-0.21.tar.gz", hash = "sha256:1fe496356820984f45559b1540c80ff10de448368929b9c60a2b55744cc88acf", size = 152462, upload-time = "2024-01-05T10:46:14.895Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/57/48/5abb16ce7f9d97b728e6b97c704ceaa614362e0847651f379ed0511942a0/mnemonic-0.21-py3-none-any.whl", hash = "sha256:72dc9de16ec5ef47287237b9b6943da11647a03fe7cf1f139fc3d7c4a7439288", size = 92701, upload-time = "2024-01-05T10:46:12.703Z" },
+]
+
+[[package]]
 name = "multidict"
 version = "7.3.0"
 source = { registry = "https://pypi.org/simple" }
@@ -683,13 +692,13 @@ provides-extras = ["hybrid"]
 
 [[package]]
 name = "xian-tech-cli"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "../xian-cli" }
 dependencies = [
     { name = "cryptography" },
     { name = "xian-tech-abci" },
     { name = "xian-tech-compiler-core" },
-    { name = "xian-tech-py", extra = ["hybrid"] },
+    { name = "xian-tech-py", extra = ["hd", "hybrid"] },
 ]
 
 [package.metadata]
@@ -697,7 +706,7 @@ requires-dist = [
     { name = "cryptography", specifier = ">=50,<51" },
     { name = "xian-tech-abci", editable = "../xian-abci" },
     { name = "xian-tech-compiler-core", directory = "../xian-contracting/packages/xian-compiler-core" },
-    { name = "xian-tech-py", extras = ["hybrid"], editable = "../xian-py" },
+    { name = "xian-tech-py", extras = ["hd", "hybrid"], editable = "../xian-py" },
 ]
 
 [package.metadata.requires-dev]
@@ -710,12 +719,12 @@ dev = [
 
 [[package]]
 name = "xian-tech-compiler-core"
-version = "0.3.2"
+version = "0.4.0"
 source = { directory = "../xian-contracting/packages/xian-compiler-core" }
 
 [[package]]
 name = "xian-tech-contracting"
-version = "1.4.0"
+version = "1.5.0"
 source = { editable = "../xian-contracting" }
 dependencies = [
     { name = "xian-tech-compiler-core" },
@@ -758,7 +767,7 @@ requires-dist = [
 
 [[package]]
 name = "xian-tech-py"
-version = "0.8.2"
+version = "0.8.3"
 source = { editable = "../xian-py" }
 dependencies = [
     { name = "aiohttp" },
@@ -768,6 +777,9 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+hd = [
+    { name = "mnemonic" },
+]
 hybrid = [
     { name = "cryptography" },
     { name = "xian-tech-accounts", extra = ["hybrid"] },
@@ -799,12 +811,12 @@ dev = [
 
 [[package]]
 name = "xian-tech-runtime-types"
-version = "0.1.8"
+version = "0.1.9"
 source = { editable = "../xian-contracting/packages/xian-runtime-types" }
 
 [[package]]
 name = "xian-tech-vm-core"
-version = "0.3.3"
+version = "0.4.0"
 source = { directory = "../xian-contracting/packages/xian-vm-core" }
 dependencies = [
     { name = "xian-tech-runtime-types" },
