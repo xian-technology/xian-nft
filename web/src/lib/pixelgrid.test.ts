@@ -51,6 +51,19 @@ describe("pixelgrid helpers", () => {
     ).toThrow();
   });
 
+  it("pixelsToFrames rejects sizes that no picture has", () => {
+    const grid = { palette: "ff0000ff", width: 1, height: 1, frameCount: 1, frameDelayMs: 0, pixels: "" };
+    for (const forged of [
+      { width: 0, height: 0, frameCount: 1000 },
+      { height: 0 },
+      { frameCount: 0 },
+      { width: -1, height: -1, pixels: "0" },
+      { width: 0.5, height: 2, pixels: "0" }
+    ]) {
+      expect(() => pixelsToFrames({ ...grid, ...forged }), JSON.stringify(forged)).toThrow(/size/);
+    }
+  });
+
   it("pixelGridHashSource matches the contract format", () => {
     const source = pixelGridHashSource({
       palette: "000000ffff00aaff",

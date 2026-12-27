@@ -61,8 +61,12 @@ export function indexToChar(index: number): string {
   return PIXEL_ALPHABET[index];
 }
 
+/** Any contract can call itself a collection, so the sizes are checked before they drive a loop. */
 export function pixelsToFrames(spec: PixelGridSpec): PixelGridFrame[] {
   const { width, height, frameCount, pixels } = spec;
+  if (![width, height, frameCount].every((size) => Number.isInteger(size) && size > 0)) {
+    throw new Error(`Invalid picture size: ${width} x ${height}, ${frameCount} frames`);
+  }
   const cellsPerFrame = width * height;
   const totalCells = cellsPerFrame * frameCount;
   if (pixels.length !== totalCells) {
