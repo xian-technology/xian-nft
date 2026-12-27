@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { OUT_OF_CHI_MESSAGE } from "@xian-tech/web-kit";
+import { OUT_OF_CHI_MESSAGE, UnconfirmedError } from "@xian-tech/web-kit";
 import { MAX_PART_BYTES } from "./constants";
 import { sha256Hex } from "./hash";
 import type { SendCallResult } from "./wallet";
@@ -405,7 +405,7 @@ describe("failed NFT transactions", () => {
     sendCall.mockResolvedValueOnce({ submitted: true, admission: "unknown", finalized: true });
     await expect(approveAndBuy({
       contract: "con_art", tokenId: "1", price: "5",
-    })).rejects.toThrow("execution receipt was unavailable");
+    })).rejects.toThrow(UnconfirmedError);
     expect(sendCall).toHaveBeenCalledTimes(1);
     expect(sendCall).toHaveBeenCalledWith(expect.objectContaining({ function: "approve" }));
   });

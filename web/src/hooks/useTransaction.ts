@@ -1,19 +1,10 @@
+import { failureNotice, walletFailure } from "@xian-tech/web-kit";
 import { useState } from "react";
+
 import { useToasts } from "./useToasts";
 
-/** The wallet's own words, and what they mean for the person at the screen. */
-const WALLET_MESSAGES = new Map([
-  ["user rejected the request", "You declined the request in your wallet."],
-  ["wallet is locked", "Your wallet is locked. Open the wallet and unlock it, then try again."]
-]);
-
-export function explain(message: string): string {
-  return WALLET_MESSAGES.get(message) ?? message;
-}
-
-export function errorMessage(error: unknown): string {
-  return error instanceof Error ? explain(error.message) : "Unknown error";
-}
+/** What went wrong, with the wallet's own words translated. */
+export const errorMessage = (error: unknown): string => walletFailure(error).message;
 
 interface Messages {
   done: string;
@@ -39,7 +30,7 @@ export function useTransaction<Name extends string>(): Transactions<Name> {
       push({ kind: "success", title: messages.done, message: messages.detail });
       return true;
     } catch (error) {
-      push({ kind: "error", title: messages.failed, message: errorMessage(error) });
+      push(failureNotice(error, messages.failed));
       return false;
     } finally {
       setBusy(null);

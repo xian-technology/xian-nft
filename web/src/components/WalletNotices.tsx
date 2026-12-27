@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useToasts } from "../hooks/useToasts";
-import { explain } from "../hooks/useTransaction";
+import { errorMessage } from "../hooks/useTransaction";
 import { useWallet } from "../hooks/useWallet";
 import { LINKS } from "../lib/constants";
 import { Dialog, DialogActions } from "./Dialog";
@@ -14,7 +14,7 @@ export function WalletNotices() {
   useEffect(() => {
     if (!error) return;
     if (status === "missing") setShowHelp(true);
-    else push({ kind: "error", title: "Wallet not connected", message: explain(error) });
+    else push({ kind: "error", title: "Wallet not connected", message: errorMessage(error) });
   }, [error, status, push]);
 
   if (!showHelp) return null;
