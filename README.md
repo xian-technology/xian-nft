@@ -58,7 +58,10 @@ localStorage.setItem("pixelsnek.rpc", "http://127.0.0.1:8787")
 ```
 
 Without that setting the app reads from a node at `http://127.0.0.1:26657`.
-`npm run build` writes the production site to `web/dist/`.
+`npm run build` writes the production site to `web/dist/`. Send the security headers with
+every page, so that it runs only its own scripts and no other site can put it into a frame.
+Netlify and Cloudflare Pages read them from `web/dist/_headers`; for nginx, include
+`web/nginx.conf` in the `server` block.
 
 ## Installing the Contracts
 
