@@ -36,6 +36,17 @@ describe("pictures from other servers", () => {
     expect(next.mayLoad(next.current(), WEB, "con_a")).toBe(false);
   });
 
+  it("tell the page when the visitor answers", async () => {
+    const page = await start();
+    const update = vi.fn();
+    const stop = page.subscribe(update);
+    page.showOnce(WEB);
+    expect(update).toHaveBeenCalledOnce();
+    stop();
+    page.showOnce(OTHER);
+    expect(update).toHaveBeenCalledOnce();
+  });
+
   it("remembers a collection and everything, until the visitor takes it back", async () => {
     (await start()).allowCollection("con_a");
     let page = await start();

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { ContractMetadata, TokenMetadata } from "../lib/nft";
 import { allowCollection, askAgain, showOnce } from "../lib/pictures";
 import { CollectionImage } from "./CollectionImage";
-import { TokenMedia } from "./TokenMedia";
+import { Media, TokenMedia, useIsStillArt } from "./TokenMedia";
 
 const token = (changes: Partial<TokenMetadata>) =>
   ({ contract: "con_art", tokenId: "1", name: "Art", mimeType: "image/png", encoding: "utf8", content: "", uri: "", pixelGrid: null, ...changes }) as TokenMetadata;
@@ -32,6 +32,18 @@ describe("the media of a token", () => {
 
   it("shows art on the chain at once", () => {
     expect(show({ encoding: "base64", content: "aGk=" })).toContain('src="data:image/png;base64,aGk="');
+  });
+
+  it("shows what the visitor has just typed", () => {
+    const media = { mimeType: "image/png", encoding: "utf8", content: "", uri: WEB };
+    expect(renderToStaticMarkup(<Media media={media} seed="new" label="New" />)).toContain(`src="${WEB}"`);
+  });
+
+  it("holds the question still, which has buttons", () => {
+    const Tilts = () => String(useIsStillArt(token({ uri: WEB })));
+    expect(renderToStaticMarkup(<Tilts />)).toBe("false");
+    allowCollection("con_art");
+    expect(renderToStaticMarkup(<Tilts />)).toBe("true");
   });
 
   it("loads one picture for this visit", () => {
