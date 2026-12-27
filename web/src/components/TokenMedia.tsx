@@ -2,6 +2,9 @@ import { useMemo } from "react";
 import { FileQuestion } from "lucide-react";
 import { fallbackDataUrl, resolveMedia, type MediaInput } from "../lib/content";
 import type { TokenMetadata } from "../lib/nft";
+import { mayLoad } from "../lib/pictures";
+import { usePictures } from "../hooks/usePictures";
+import { AskToLoad, NotLoaded } from "./OtherServer";
 import { PixelGridCanvas } from "./PixelGridCanvas";
 
 /** The artwork of a token, whatever its media type. */
@@ -17,24 +20,29 @@ export function TokenMedia({ token, preview }: {
       seed={`${token.contract}:${token.tokenId}`}
       label={token.name || token.tokenId}
       preview={preview}
+      contract={token.contract}
     />
   );
 }
 
-/** Sound, video and long texts need the pointer, so they must not tilt. */
-export function isStillArt(token: TokenMetadata): boolean {
-  if (token.pixelGrid) return true;
-  const { kind, url } = resolveMedia(token);
-  return kind === "image" || !url;
+/** Sound, video, long texts and questions need the pointer, so they must not tilt. */
+export function useIsStillArt(token: TokenMetadata): boolean {
+  const permission = usePictures();
+  const { kind, url } = useMemo(() => resolveMedia(token), [token]);
+  if (token.pixelGrid || !url) return true;
+  return kind === "image" && mayLoad(permission, url, token.contract);
 }
 
-export function Media({ media, seed, label, preview = false }: {
+export function Media({ media, seed, label, preview = false, contract }: {
   media: MediaInput;
   /** Decides the generated picture that replaces missing media. */
   seed: string;
   label: string;
   preview?: boolean;
+  /** The collection it belongs to. Without one the visitor has just typed the address. */
+  contract?: string;
 }) {
+  const permission = usePictures();
   const { mimeType, encoding, content, uri } = media;
   const { kind, url, text } = useMemo(
     () => resolveMedia({ mimeType, encoding, content, uri }),
@@ -50,6 +58,11 @@ export function Media({ media, seed, label, preview = false }: {
     );
   }
   if (!url && !text) return <img src={fallback} alt={label} className="pixelated size-full object-cover" />;
+  if (url && contract && !mayLoad(permission, url, contract)) {
+    return preview
+      ? <NotLoaded fallback={fallback} label={label} />
+      : <AskToLoad kind={kind} url={url} contract={contract} />;
+  }
   if (url && kind === "image") {
     return (
       <img

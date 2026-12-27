@@ -14,11 +14,15 @@ import { SnekLoader } from "../components/Snek";
 import { TokenFilters } from "../components/TokenFilters";
 import { TokenGrid, TokenGridPlaceholder } from "../components/TokenCard";
 import { useCollection } from "../hooks/useCollection";
+import { usePictures } from "../hooks/usePictures";
 import { useWallet } from "../hooks/useWallet";
+import { resolveMedia } from "../lib/content";
 import { isSameAddress } from "../lib/format";
 import { arrangeTokens, type SortKey } from "../lib/market";
 import type { ContractMetadata } from "../lib/nft";
-import { safeExternalUrl } from "../lib/urls";
+import { allowCollection, mayLoad } from "../lib/pictures";
+import type { ScopedToken } from "../lib/tokens";
+import { safeExternalUrl, safeMediaUrl } from "../lib/urls";
 
 export default function CollectionDetail() {
   const contract = useParams<{ contract: string }>().contract!;
@@ -43,6 +47,7 @@ export default function CollectionDetail() {
     <div className="shell pt-8 md:pt-12">
       <CollectionHeader metadata={metadata} listed={items.filter((item) => item.token.listing).length} onChanged={refresh} />
       {error && <div className="mb-6"><Notice>{error}</Notice></div>}
+      <WaitingPictures collection={metadata} items={items} />
       <TokenFilters query={query} onQuery={setQuery} sort={sort} onSort={setSort}>
         <Segmented
           label="Sale state"
@@ -70,6 +75,23 @@ export default function CollectionDetail() {
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Says once for the whole collection what its cards cannot explain. */
+function WaitingPictures({ collection, items }: { collection: ContractMetadata; items: ScopedToken[] }) {
+  const permission = usePictures();
+  const urls = useMemo(
+    () => [safeMediaUrl(collection.image), ...items.map(({ token }) => resolveMedia(token.metadata).url)],
+    [collection.image, items]
+  );
+  if (urls.every((url) => !url || mayLoad(permission, url, collection.contract))) return null;
+  return (
+    <div className="mb-6">
+      <Notice action={<button type="button" className="btn btn-primary btn-sm" onClick={() => allowCollection(collection.contract)}>Load them</button>}>
+        Some pictures here are not on the chain, but on other servers. Those would see your internet address.
+      </Notice>
     </div>
   );
 }

@@ -61,3 +61,24 @@ describe("UTF-8 media references", () => {
       .toBe("https://ipfs.io/ipfs/bafyexample/art.png");
   });
 });
+
+describe("a video on the chain", () => {
+  const playlist = "#EXTM3U\n#EXTINF:2,\nhttps://spy.example/1.ts\n";
+  const base64 = btoa(playlist);
+
+  // Safari plays such a list and loads its parts from the servers it names.
+  it.each([
+    ["base64", { mimeType: "video/mp4", encoding: "base64", content: base64, uri: "" }],
+    ["text", { mimeType: "audio/mpeg", encoding: "utf8", content: playlist, uri: "" }],
+    ["a data address", { mimeType: "video/mp4", encoding: "utf8", content: "", uri: `data:video/mp4;base64,${base64}` }],
+    ["an escaped data address", { mimeType: "video/mp4", encoding: "utf8", content: "", uri: `data:video/mp4;base64,%49${base64.slice(1)}` }],
+    ["a text after a mark", { mimeType: "video/mp4", encoding: "base64", content: `77u/${base64}`, uri: "" }]
+  ])("cannot be a list of files elsewhere: %s", (_, media) => {
+    expect(resolveMedia(media)).toMatchObject({ kind: media.mimeType.split("/")[0], url: null });
+  });
+
+  it("plays at once otherwise", () => {
+    expect(resolveMedia({ mimeType: "video/mp4", encoding: "base64", content: "AAAAGGZ0eXA=", uri: "" }).url).toBe("data:video/mp4;base64,AAAAGGZ0eXA=");
+    expect(resolveMedia({ mimeType: "video/mp4", encoding: "base64", content: "%", uri: "" }).url).toBe("data:video/mp4;base64,%");
+  });
+});

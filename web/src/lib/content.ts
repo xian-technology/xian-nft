@@ -77,7 +77,24 @@ function prettyJson(content: string): string {
   }
 }
 
+/** Safari plays a list of files as a video, also from a data address, and loads them from any server. */
+function isPlaylist(url: string): boolean {
+  const comma = url.indexOf(",");
+  const start = url.slice(comma + 1, comma + 400).replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  try {
+    return /#EXTM3U/i.test(/;\s*base64\s*$/i.test(url.slice(0, comma)) ? atob(start.replace(/\s/g, "").slice(0, 96)) : start);
+  } catch {
+    return false;
+  }
+}
+
 export function resolveMedia(input: MediaInput): ResolvedMedia {
+  const media = resolveAddress(input);
+  const plays = media.kind === "video" || media.kind === "audio";
+  return plays && media.url?.startsWith("data:") && isPlaylist(media.url) ? { ...media, url: null } : media;
+}
+
+function resolveAddress(input: MediaInput): ResolvedMedia {
   const { mimeType: mime, encoding, content, uri } = normalizedInput(input);
   const kind = kindFromMime(mime);
 

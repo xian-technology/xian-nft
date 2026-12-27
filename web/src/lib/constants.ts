@@ -60,6 +60,7 @@ export const STORAGE_KEYS = {
   rpc: "pixelsnek.rpc",
   customCollections: "pixelsnek.customCollections",
   watchedCollections: "pixelsnek.watchedCollections",
+  pictures: "pixelsnek.pictures",
   recentTxs: "pixelsnek.recentTxs",
   chunkedMintProgress: "pixelsnek.chunkedMintProgress",
   theme: "pixelsnek.theme",

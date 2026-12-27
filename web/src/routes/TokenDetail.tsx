@@ -10,7 +10,7 @@ import { OwnerTools } from "../components/OwnerTools";
 import { PixelBurst } from "../components/PixelBurst";
 import { SalePanel } from "../components/SalePanel";
 import { TiltFrame } from "../components/TiltFrame";
-import { TokenMedia, isStillArt } from "../components/TokenMedia";
+import { TokenMedia, useIsStillArt } from "../components/TokenMedia";
 import { LikeButton } from "../components/LikeButton";
 import { useLoaded } from "../hooks/useLoaded";
 import { useToken } from "../hooks/useToken";
@@ -131,7 +131,7 @@ function royaltyText({ royaltyBps }: TokenMetadata): string {
 
 function Artwork({ token }: { token: TokenMetadata }) {
   const media = <TokenMedia token={token} />;
-  if (isStillArt(token)) return <TiltFrame>{media}</TiltFrame>;
+  if (useIsStillArt(token)) return <TiltFrame>{media}</TiltFrame>;
   return <div className="notch aspect-square bg-base-200">{media}</div>;
 }
 

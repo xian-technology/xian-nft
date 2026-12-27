@@ -59,6 +59,9 @@ npm test
   purchase confirmation.
 - Auto-discovery of new XSC-0005 collections via the indexer's recent-events stream.
 - Pixel patterns, unique to each address and token, for accounts and NFTs without media.
+- Pictures, videos and sounds that are not on the chain load only after a click, because
+  their server sees who is looking. Visitors can allow a collection or everything; the
+  browser remembers it, and the footer takes it back.
 
 ## Configuration
 
@@ -98,12 +101,12 @@ the token page tilt with the mouse through daisyUI's `hover-3d` (`TiltFrame`):
 | ---------------------------- | ----------------------------------------- |
 | `image/svg+xml` + utf8       | data URL `<img>` with `image-rendering: pixelated` |
 | `image/*` + base64           | `data:<mime>;base64,…`                    |
-| `image/*` + utf8 (URL)       | `<img src={uri}>`                         |
+| `image/*` + utf8 (URL)       | `<img src={uri}>` after a click           |
 | `video/*` + base64           | `<video autoplay muted loop>`             |
 | `audio/*` + base64           | `<audio controls>` over fallback artwork  |
 | `application/json` + utf8    | Pretty-printed `<pre>` panel              |
 | `text/*` + utf8              | Raw `<pre>`                               |
-| No content + `uri`           | Falls back to the external URI            |
+| No content + `uri`           | The external file, after a click          |
 | No usable media              | Pixel pattern made from the token ID       |
 
 ## Contract Surface

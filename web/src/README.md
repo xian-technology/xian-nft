@@ -10,7 +10,8 @@ TypeScript + Tailwind + daisyUI).
 - `routes/` — one file per page (Home, Market, Collections, CollectionDetail,
   TokenDetail, Create, Profile, Activity).
 - `components/` — reusable UI. `SalePanel` and `OwnerTools` decide what someone
-  can do with a piece, `Dialog` and `Field` are the base of all forms, and
+  can do with a piece, `OtherServer` asks before a file loads from a server that a
+  stranger chose, `Dialog` and `Field` are the base of all forms, and
   `create/` holds the drawing, upload and registration forms.
 - `hooks/` — `useWallet`, `useToasts`, `useTransaction` (send, then report the
   result), `useLoaded` and `useMarket` (page data), `useMintDraft` and
@@ -26,6 +27,7 @@ TypeScript + Tailwind + daisyUI).
     and checks of the create forms, and interrupted uploads.
   - `tokens.ts`, `collections.ts`, `activity.ts` — token discovery,
     collection registry and auto-discovery, event-feed aggregation.
+  - `pictures.ts` — which files from other servers the visitor allowed.
   - `content.ts`, `decimal.ts`, `format.ts`, `hash.ts`, `urls.ts`,
     `verify.ts`, `rpc.ts`, `constants.ts` — media rendering, string-decimal
     price pipeline, formatting, hashing/chunking, URL safety, on-chain
@@ -40,6 +42,7 @@ TypeScript + Tailwind + daisyUI).
   JS `Number` rounding on prices is a correctness bug.
 - Show unavailable indexing explicitly. Discovery, token grids, profiles and
   activity rely on BDS events; direct token/ownership reads use current state.
+- Show media of strangers only through `TokenMedia` and `CollectionImage`; they ask first.
 
 ## Next
 
