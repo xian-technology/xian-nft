@@ -369,6 +369,16 @@ describe("NFT read helpers", () => {
     expect(await getListingInfo("con_art", "2")).toBeNull();
   });
 
+  it("shows names without the hidden characters that make a copy look like the original", async () => {
+    holding({
+      "metadata:standard": "XSC-0005", "metadata:collection_name": "Pixel\u200bSnek\u202e", "metadata:collection_symbol": "PS\u200dNK",
+      "owners:1": "mallory", "token_data:1": { ...RECORD, name: "\u202eRiver\u200b" }, "token_data:2": { ...RECORD, name: "\u200b" }, "owners:2": "mallory"
+    });
+    expect(await getContractMetadata("con_copy")).toMatchObject({ name: "PixelSnek", symbol: "PSNK" });
+    expect(await getTokenMetadata("con_copy", "1")).toMatchObject({ name: "River" });
+    expect(await getTokenMetadata("con_copy", "2")).toMatchObject({ name: "2" });
+  });
+
   it("knows whether a collection lets every artist mint", async () => {
     holding({ "metadata:standard": "XSC-0005", "metadata:open_minting": true });
     expect(await getContractMetadata("con_open")).toMatchObject({ openMinting: true });

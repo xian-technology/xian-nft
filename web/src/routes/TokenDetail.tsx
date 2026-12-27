@@ -75,7 +75,7 @@ export default function TokenDetail() {
               <h1 className="text-4xl wrap-anywhere md:text-5xl">{token.name || token.tokenId}</h1>
               <LikeButton token={token} liked={liked} onLiked={refresh} />
             </div>
-            {token.description && <p className="text-lg whitespace-pre-wrap text-muted">{token.description}</p>}
+            {token.description && <p className="text-lg wrap-anywhere whitespace-pre-wrap text-muted">{token.description}</p>}
           </header>
 
           <SalePanel token={token} listing={listing} minted={!!state?.minted} onChanged={refresh} />

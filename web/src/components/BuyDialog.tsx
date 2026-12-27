@@ -70,6 +70,7 @@ export function BuyDialog({ token, listing, onClose, onChanged }: {
         <div className="min-w-0">
           <p className="text-sm text-muted">You pay</p>
           <Price amount={price} className="text-2xl" />
+          <p className="text-sm wrap-anywhere text-muted">Collection {token.contract}</p>
         </div>
       </div>
       <p className="mt-5 mb-3 font-semibold">Your wallet asks you twice:</p>

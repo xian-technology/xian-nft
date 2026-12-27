@@ -44,7 +44,7 @@ export function Media({ media, seed, label, preview = false }: {
 
   if (text && (kind === "text" || kind === "json")) {
     return (
-      <pre className={`size-full overflow-auto bg-panel p-[8%] font-sans whitespace-pre-wrap ${preview ? "text-sm" : "text-lg"}`}>
+      <pre className={`size-full overflow-auto bg-panel p-[8%] font-sans wrap-anywhere whitespace-pre-wrap ${preview ? "text-sm" : "text-lg"}`}>
         {text}
       </pre>
     );

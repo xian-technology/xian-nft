@@ -8,7 +8,7 @@ import { fixed, SimulationError, type SimulateRequest } from "@xian-tech/client"
 
 import { getClient } from "./xian";
 import { assertSendCallSucceeded, sendCall, type CallIntent, type SendCallResult } from "./wallet";
-import { toNumber, maybeDate } from "./format";
+import { displayName, toNumber, maybeDate } from "./format";
 import { toDecimalString } from "./decimal";
 import {
   MAX_PART_BYTES,
@@ -77,6 +77,11 @@ function asString(value: unknown, fallback = ""): string {
   return String(value);
 }
 
+/** A name that a stranger chose. The limit is the longest that the contract takes. */
+function asName(value: unknown, fallback = ""): string {
+  return displayName(asString(value), 512) || fallback;
+}
+
 function asBool(value: unknown): boolean {
   if (value === true || value === "True" || value === "true") return true;
   return false;
@@ -141,8 +146,8 @@ export async function getContractMetadata(contract: string): Promise<ContractMet
   return {
     contract,
     standard: asString(standard),
-    name: asString(name, contract),
-    symbol: asString(symbol),
+    name: asName(name, contract),
+    symbol: asName(symbol),
     description: asString(description),
     image: asString(image),
     website: asString(website),
@@ -237,7 +242,7 @@ export async function getTokenMetadata(
     owner,
     creator: asString(fields.creator),
     createdAt: maybeDate(fields.created),
-    name: asString(fields.name, tokenId),
+    name: asName(fields.name, tokenId),
     description: asString(fields.description),
     mimeType: asString(fields.mime_type, "application/octet-stream"),
     encoding: asString(fields.encoding, "utf8"),

@@ -1,5 +1,6 @@
 import {
   copyToClipboard,
+  displayName,
   maybeDate,
   shortAddress,
   toNumber
@@ -7,7 +8,7 @@ import {
 
 /** Number / address / time formatting helpers. */
 
-export { copyToClipboard, maybeDate, shortAddress, toNumber };
+export { copyToClipboard, displayName, maybeDate, shortAddress, toNumber };
 
 export function normalizeAddress(value: unknown): string {
   if (typeof value !== "string") return "";

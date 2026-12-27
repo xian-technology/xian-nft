@@ -92,7 +92,7 @@ function CollectionHeader({ metadata, listed, onChanged }: {
       </div>
       <div className="min-w-0 space-y-4">
         <h1 className="text-4xl wrap-anywhere md:text-5xl">{metadata.name}</h1>
-        {metadata.description && <p className="max-w-2xl text-lg text-muted">{metadata.description}</p>}
+        {metadata.description && <p className="max-w-2xl text-lg wrap-anywhere text-muted">{metadata.description}</p>}
         <Facts
           facts={[
             ["Pieces", metadata.tokenCount],
