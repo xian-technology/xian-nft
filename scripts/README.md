@@ -10,8 +10,8 @@ This folder contains the product bootstrap and contract verification for
 - `bootstrap_nft.py` — post-genesis bootstrap: deploys the product contracts
   from the hash-pinned bundle onto an existing chain
   (`uv run --group deploy python scripts/bootstrap_nft.py`).
-- `verify-localnet.py` — local `ContractingClient` integration verification of the
-  website's contract payloads; it does not connect to a running node.
+- `verify-localnet.py` — checks the website's contract calls in a temporary
+  `ContractingClient` store. It leaves local contracts and node data untouched.
 
 ## Notes
 

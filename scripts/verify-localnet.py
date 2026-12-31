@@ -23,8 +23,9 @@ import hashlib
 import sys
 from decimal import Decimal
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from contracting.local import ContractingClient
+from contracting.local import AbstractContract, ContractingClient
 from xian_runtime_types.decimal import ContractingDecimal
 
 XSC005_DIR = Path(__file__).resolve().parents[1] / "contracts"
@@ -95,8 +96,20 @@ def fail(label: str, msg: str) -> None:
 
 def main() -> None:
     print("Setting up VM…")
-    client = ContractingClient()
-    client.flush()
+    with (
+        TemporaryDirectory(prefix="pixelsnek-") as storage,
+        ContractingClient(storage_home=Path(storage)) as client,
+    ):
+        nft = deploy_collection(client)
+        verify_inline_mint(nft)
+        verify_pixel_grid(nft)
+        verify_sale(client, nft)
+        verify_transfers(nft)
+        verify_collection(client, nft)
+    print("\nAll phases passed.")
+
+
+def deploy_collection(client: ContractingClient) -> AbstractContract:
     client.submit(PAYMENT_TOKEN_SRC, name="currency")
     with (XSC005_DIR / "con_xsc005.py").open() as f:
         client.submit(f.read(), name="con_xsc005")
@@ -112,7 +125,6 @@ def main() -> None:
         )
     nft = client.get_contract_proxy("con_xsc005_nft")
     checker = client.get_contract_proxy("con_xsc005")
-    currency = client.get_contract_proxy("currency")
     print("VM ready.\n")
 
     # 0. XSC-005 checker
@@ -120,8 +132,10 @@ def main() -> None:
     if not checker.is_XSC005(contract="con_xsc005_nft", signer=OPERATOR):
         fail("is_XSC005", "reference contract failed the checker")
     ok("reference contract passes `is_XSC005`")
+    return nft
 
-    # 1. Inline mint (same kwargs the UI sends)
+
+def verify_inline_mint(nft: AbstractContract) -> None:
     print("\nPhase 1: inline mint")
     content = "<svg><rect width='1' height='1' fill='#ff00aa'/></svg>"
     nft.mint(
@@ -145,7 +159,8 @@ def main() -> None:
         fail("content_hash(genesis)", "did not match SHA-256 of content")
     ok("inline mint stored content + correct hash + owner")
 
-    # 2. Pixel-grid mint (same kwargs the new UI tab sends)
+
+def verify_pixel_grid(nft: AbstractContract) -> None:
     print("\nPhase 2: pixel-grid mint")
     palette = "000000000d0d0dffff00aaff00ffffff"
     pixels = "0123" * 4
@@ -180,8 +195,10 @@ def main() -> None:
             fail("pixel encoding", f"invalid char {ch!r}")
     ok("pixel-grid mint stored its palette + render schema + matching hash")
 
-    # 3. List for sale with a HIGH-PRECISION decimal string price
+
+def verify_sale(client: ContractingClient, nft: AbstractContract) -> None:
     print("\nPhase 3: list + buy with high-precision price")
+    currency = client.get_contract_proxy("currency")
     precise_price = ContractingDecimal("12.500000000000000001")
     nft.list_for_sale(
         token_id="genesis",
@@ -209,7 +226,8 @@ def main() -> None:
         )
     ok("approve+buy moved the token AND used the exact precise amount")
 
-    # 4. Transfer (post-buy) — Bob to Alice
+
+def verify_transfers(nft: AbstractContract) -> None:
     print("\nPhase 4: transfer / approvals / set_approval_for_all")
     nft.transfer(token_id="genesis", to=ALICE, signer=BOB)
     if nft.owner_of(token_id="genesis") != ALICE:
@@ -234,7 +252,8 @@ def main() -> None:
         fail("operator transfer_from", "owner did not change to bob")
     ok("operator approval + transfer_from")
 
-    # 7. Like + prove_ownership
+
+def verify_collection(client: ContractingClient, nft: AbstractContract) -> None:
     print("\nPhase 5: like / prove_ownership / collection admin")
     nft.like(token_id="grid-1", signer=ALICE)
     nft.like(token_id="grid-1", signer=BOB)
@@ -267,12 +286,6 @@ def main() -> None:
         fail("change_operator", f"got {operator!r}")
     ok("change_operator hands off the role")
 
-    print("\nAll phases passed. PixelSnek's contract surface is fully covered.")
-
 
 if __name__ == "__main__":
-    try:
-        main()
-    finally:
-        # Clean up so subsequent runs start from scratch.
-        ContractingClient().flush()
+    main()
