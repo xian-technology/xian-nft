@@ -22,7 +22,7 @@
       "name": "con_xsc005_nft",
       "role": "reference_collection",
       "path": "contracts/con_xsc005_nft.py",
-      "sha256": "ad5aedc13606e82f3b2a598479be98029ce08751ed65319866bfcd24eae0f0df",
+      "sha256": "a134a37ee3fdfc914ad3439b72e73ba3e953a5284c0d2e60813d3c78abf87250",
       "deploy_order": 20,
       "default_chi": 100000
     }

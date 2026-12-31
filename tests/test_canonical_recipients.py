@@ -47,9 +47,10 @@ def test_canonical_keys_and_contract_names_are_accepted(token, account, operatio
     use_account(token, operation, account)
 
 
-def test_empty_recipient_is_refused(token):
+@pytest.mark.parametrize("recipient", ["", " \t "])
+def test_empty_recipient_is_refused(token, recipient):
     with pytest.raises(AssertionError, match="to must not be empty"):
-        use_account(token, "transfer", "")
+        use_account(token, "transfer", recipient)
 
 
 def test_constructor_checks_the_operator(client):
