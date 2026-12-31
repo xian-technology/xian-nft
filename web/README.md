@@ -53,8 +53,8 @@ npm test
 - A banner that tells a node that does not answer from one that runs without its event
   index (BDS), so an empty page is explained
 - To resume an interrupted upload, select the same collection, enter the same
-  token ID, and upload the original file. PixelSnek checks which parts are on the
-  chain and sends only the missing ones.
+  token ID, and upload the original file. PixelSnek checks every part,
+  including the first one, and sends only missing or incorrect parts.
 - Listing prices retain their full on-chain precision in the marketplace and
   purchase confirmation.
 - Auto-discovery of new XSC-0005 collections via the indexer's recent-events stream.

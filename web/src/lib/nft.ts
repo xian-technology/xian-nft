@@ -407,16 +407,7 @@ export interface ChunkedMintProgress {
   nextIndex: number;
 }
 
-/**
- * Mints a file of any size the contract takes. A large one needs a transaction
- * per part. When some parts are on the chain already, it sends only the others.
- */
-export async function mintWithContent(
-  signer: Signer,
-  args: MintFileArgs & { content: string },
-  onProgress?: (progress: ChunkedMintProgress | null) => void
-): Promise<void> {
-  const { contract, tokenId, content } = args;
+async function prepareUpload(contract: string, tokenId: string, content: string) {
   const parts = splitIntoParts(content, MAX_PART_BYTES);
   const chunkCount = parts.length;
   if (chunkCount > MAX_PARTS) {
@@ -434,16 +425,32 @@ export async function mintWithContent(
     }
   }
 
-  const report = (nextIndex: number) =>
-    chunkCount > 1 && onProgress?.({ contract, tokenId, chunkCount, nextIndex });
-  report(0);
-  if (!existing) await mint(signer, { ...args, content: parts[0], contentHash, chunkCount });
-  for (const [chunkIndex, part] of [...parts.entries()].slice(1)) {
+  return { client, parts, chunkCount, contentHash, existing };
+}
+
+/**
+ * Mints a file of any size the contract takes. A large one needs a transaction
+ * per part. When some parts are on the chain already, it sends only the others.
+ */
+export async function mintWithContent(
+  signer: Signer,
+  args: MintFileArgs & { content: string },
+  onProgress?: (progress: ChunkedMintProgress | null) => void
+): Promise<void> {
+  const { contract, tokenId, content } = args;
+  const { client, parts, chunkCount, contentHash, existing } = await prepareUpload(contract, tokenId, content);
+  const report = chunkCount > 1 ? onProgress : undefined;
+  // The initial mint writes part zero, but any unfinished part can be replaced.
+  for (const [chunkIndex, part] of parts.entries()) {
     if (existing && (await client.getState(contract, "content_chunks", [tokenId, String(chunkIndex)])) === part) continue;
-    report(chunkIndex);
-    await setContentChunk(signer, { contract, tokenId, chunkIndex, content: part });
+    report?.({ contract, tokenId, chunkCount, nextIndex: chunkIndex });
+    if (!existing && chunkIndex === 0) {
+      await mint(signer, { ...args, content: part, contentHash, chunkCount });
+    } else {
+      await setContentChunk(signer, { contract, tokenId, chunkIndex, content: part });
+    }
   }
-  if (chunkCount > 1) onProgress?.(null);
+  report?.(null);
 }
 
 export async function transfer(signer: Signer, contract: string, tokenId: string, to: string) {

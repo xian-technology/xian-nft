@@ -155,6 +155,20 @@ describe("NFT transaction helpers", () => {
     ]);
   });
 
+  it("repairs an incorrect first part before finalizing a resumed mint", async () => {
+    const first = "a".repeat(MAX_PART_BYTES);
+    const second = "b".repeat(MAX_PART_BYTES);
+    const content = first + second + "finish";
+    unfinishedUpload({ content_hash: await sha256Hex(content) }, ["incorrect", second]);
+    const progress = vi.fn();
+    await mintWithContent(SIGNER, { ...mediaMint, content }, progress);
+    expect(sendCall.mock.calls).toEqual([
+      [{ ...SIGNER, contract: "con_art", function: "set_content_chunk", kwargs: { token_id: "2", chunk_index: 0, content: first } }],
+      [{ ...SIGNER, contract: "con_art", function: "set_content_chunk", kwargs: { token_id: "2", chunk_index: 2, content: "finish" } }]
+    ]);
+    expect(progress.mock.calls.map(([step]) => step?.nextIndex ?? null)).toEqual([0, 2, null]);
+  });
+
   it.each([
     ["different media is supplied", { content_hash: "another" }, "Upload the original media"],
     ["the file is split differently", { chunk_count: 4 }, "Upload the original media"],
