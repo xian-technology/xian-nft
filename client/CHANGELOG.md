@@ -6,6 +6,13 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-nft/rel
 
 ## Unreleased
 
+## 0.3.0 - 2027-01-01
+
+### Changed
+
+- The mint client now uses `xian-tech-py` 0.10. Update any explicit SDK pin
+  in an environment shared with the client.
+
 ## 0.2.0 - 2026-12-28
 
 ### Changed
